@@ -1,6 +1,6 @@
 # Hetzner Cloud MCP
 
-Repository: github.com/foxcore-cloud/hetzner-mcp (product name: Hetzner Cloud MCP). An MCP server that manages one Hetzner Cloud project: it holds the project token and calls the Hetzner Cloud API on behalf of the agents connected to it.
+Repository: github.com/tcpsystems/hetzner-mcp (product name: Hetzner Cloud MCP). An MCP server that manages one Hetzner Cloud project: it holds the project token and calls the Hetzner Cloud API on behalf of the agents connected to it.
 
 ## Status
 
@@ -73,4 +73,4 @@ Exposure boundary: the HTTP listener binds to loopback by default, and a non-loo
 - CONTRIBUTING.md — how to run, check, and contribute to this repository
 - hcloud-go — https://github.com/hetznercloud/hcloud-go — Hetzner Cloud API client
 - modelcontextprotocol/go-sdk — https://github.com/modelcontextprotocol/go-sdk — MCP protocol SDK
-- Releases — https://github.com/foxcore-cloud/hetzner-mcp/releases — version-tagged archives and checksums
+- Releases — https://github.com/tcpsystems/hetzner-mcp/releases — version-tagged archives and checksums

@@ -1,4 +1,4 @@
-module github.com/foxcore-cloud/hetzner-mcp
+module github.com/tcpsystems/hetzner-mcp
 
 go 1.25.0
 

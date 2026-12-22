@@ -12,8 +12,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/foxcore-cloud/hetzner-mcp/internal/auth"
-	"github.com/foxcore-cloud/hetzner-mcp/internal/server"
+	"github.com/tcpsystems/hetzner-mcp/internal/auth"
+	"github.com/tcpsystems/hetzner-mcp/internal/server"
 )
 
 func main() {

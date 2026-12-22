@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/foxcore-cloud/hetzner-mcp/internal/catalog"
+	"github.com/tcpsystems/hetzner-mcp/internal/catalog"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
