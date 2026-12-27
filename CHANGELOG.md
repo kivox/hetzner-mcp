@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-27
 
 - Moved the Go module to github.com/kivox/hetzner-mcp.
 - Added Storage Box and inference discovery, queries and changes through
