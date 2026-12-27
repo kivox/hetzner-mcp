@@ -6,7 +6,7 @@ Only tools marked read-only are registered with `--read-only`. Idempotence descr
 | Tool | Read-only | Destructive | Idempotent | Purpose |
 | --- | --- | --- | --- | --- |
 | `apply_firewall` | false | true | true | Apply or remove a firewall on a server or a label selector. Set remove to true to detach it. |
-| `cloud_api` | false | true | false | POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Every DELETE, server rebuild, snapshot rollback and password reset also needs confirm_name equal to the live name of the target, with its delete or rebuild protection off. Never include a token or hostname. |
+| `cloud_api` | false | true | false | POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Calls that destroy data or reset a password also need confirm_name equal to the live name of the target, with its protection off: every DELETE, rebuild, disable_backup (deletes all existing backups), snapshot rollback and snapshot plan, password resets, firewall set_rules, load balancer delete_service, zone file import, and record set set_records and remove_records. Never include a token or hostname. |
 | `cloud_get` | true | false | true | GET one API path from find_operations. The server authenticates and performs the request. Read-only. Add query page and per_page when a list is incomplete. |
 | `create_firewall` | false | false | false | Create a firewall and its rules. Apply it afterwards with apply_firewall. |
 | `create_server` | false | false | false | Create a server. The server resolves type, image, location, and SSH keys, then sends the request. Waits by default. Returns a root password only when no SSH key was used. |
@@ -42,11 +42,11 @@ Only tools marked read-only are registered with `--read-only`. Idempotence descr
 | `list_volumes` | true | false | true | List volumes, including which server they are attached to. |
 | `rebuild_server` | false | true | false | Reinstall a server from an image. This erases the disk. confirm_name must match the live name and rebuild protection must be off. |
 | `request_console` | false | false | false | Open the noVNC console for a server. Returns a short-lived wss_url and password. Do not repeat or log them. |
-| `server_backup` | false | true | true | Enable or disable automatic backups. The server sends the action and waits by default. |
+| `server_backup` | false | true | true | Enable or disable automatic backups. Disabling deletes all existing backups of the server, so it needs confirm_name equal to the live name, with delete protection off. The server sends the action and waits by default. |
 | `server_iso` | false | true | true | Attach or detach a bootable ISO. It is used on the next power cycle, so reboot afterwards. The server sends the action and waits by default. |
 | `server_network` | false | true | true | Attach a server to a private network or detach it, with an optional private IP and alias IPs. The server sends the action and waits by default. |
 | `server_power` | false | true | false | Change server power. Prefer shutdown. poweroff and reset are hard power cuts. The server sends the action and waits by default. |
-| `set_firewall_rules` | false | true | true | Replace all rules on a firewall. The server sends the full rule list. An empty list clears the firewall. |
+| `set_firewall_rules` | false | true | true | Replace all rules on a firewall. The server sends the full rule list. An empty list clears the firewall. The old rules are lost, so confirm_name must match the firewall name. |
 | `set_server_protection` | false | true | true | Turn delete or rebuild protection on or off. Disable delete protection before delete_server. The server sends the action and waits by default. |
 | `update_firewall` | false | true | true | Rename a firewall or change its labels. Rules and attachments stay as they are; use set_firewall_rules and apply_firewall for those. |
 | `update_server` | false | true | true | Rename a server, or change its labels. labels replaces the whole map, add_labels merges keys, remove_label_keys drops keys. Omitted fields stay as they are. |

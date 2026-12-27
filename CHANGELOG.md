@@ -7,7 +7,12 @@
   the second Hetzner API, plus dedicated inventory tools.
 - Added read-only registration, credential warnings and a Claude Code plugin.
 - Added generated tool documentation, weekly API comparison and tagged builds.
-- Destructive cloud_api calls now require confirm_name and check protection.
+- Calls that destroy data or reset a password require confirm_name and check
+  protection, in cloud_api and the typed tools. This includes disabling
+  backups (which deletes them), firewall rule replacement, zone file import
+  and record set overwrites. set_firewall_rules and server_backup disable
+  now need confirm_name.
+- An oversized reply to a write keeps its credentials and ids.
 - A failed, slow or cancelled wait returns the new ids and one-time password.
 - Path ids must match their kind, delete_ssh_key works with a name alone,
   generic responses are bounded while read, a dropped connection no longer

@@ -14,7 +14,7 @@ const instructions = `You are talking to the Hetzner Cloud MCP server for one pr
 The server authenticates and performs every HTTP request. Never pass an API token, an Authorization header, or a host name.
 
 Read before you change anything. Use list or get tools, then act on the id and name they return.
-delete tools, rebuild_server, and destructive cloud_api calls require confirm_name to equal the live resource name.
+delete tools, rebuild_server, set_firewall_rules, server_backup disable (it deletes all backups), and destructive cloud_api calls require confirm_name to equal the live resource name.
 If a result carries error, Hetzner may have made the change: keep its ids and passwords and follow that text.
 Prefer server_power action "shutdown" (graceful) over "poweroff" (hard).
 create_server and power actions wait until Hetzner finishes unless you set wait to false. A root password is returned only when the server was created without an SSH key. Never repeat or log passwords, console URLs or inference tokens.

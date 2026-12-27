@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -158,18 +159,25 @@ func TestGenericCallGuards(t *testing.T) {
 		return map[string]any{kind: map[string]any{"id": 1, "name": name, "protection": protection}}
 	}
 	targets := map[string]map[string]any{
-		"/servers/1":                      object("server", "web", map[string]any{"delete": false, "rebuild": false}),
-		"/servers/2":                      object("server", "kept", map[string]any{"delete": true, "rebuild": true}),
-		"/volumes/1":                      object("volume", "data", map[string]any{"delete": false}),
-		"/ssh_keys/1":                     object("ssh_key", "deploy", nil),
-		"/storage_boxes/1":                object("storage_box", "box", map[string]any{"delete": false}),
-		"/storage_boxes/2":                object("storage_box", "vault", map[string]any{"delete": true}),
-		"/storage_boxes/1/subaccounts/3":  object("subaccount", "sub", nil),
-		"/storage_boxes/1/snapshots/4":    object("snapshot", "snap", nil),
-		"/inference_tokens/1":             object("inference_token", "bot", nil),
-		"/zones/example.com/rrsets/@/A":   object("rrset", "@", map[string]any{"change": false}),
-		"/zones/example.com/rrsets/www/A": object("rrset", "www", map[string]any{"change": true}),
-		"/images/9":                       {"image": map[string]any{"id": 9, "name": nil, "description": "nightly", "protection": map[string]any{"delete": false}}},
+		"/servers/1":                          object("server", "web", map[string]any{"delete": false, "rebuild": false}),
+		"/servers/2":                          object("server", "kept", map[string]any{"delete": true, "rebuild": true}),
+		"/volumes/1":                          object("volume", "data", map[string]any{"delete": false}),
+		"/ssh_keys/1":                         object("ssh_key", "deploy", nil),
+		"/storage_boxes/1":                    object("storage_box", "box", map[string]any{"delete": false}),
+		"/storage_boxes/2":                    object("storage_box", "vault", map[string]any{"delete": true}),
+		"/storage_boxes/1/subaccounts/3":      object("subaccount", "sub", nil),
+		"/storage_boxes/1/snapshots/4":        object("snapshot", "snap", nil),
+		"/inference_tokens/1":                 object("inference_token", "bot", nil),
+		"/zones/example.com/rrsets/@/A":       object("rrset", "@", map[string]any{"change": false}),
+		"/zones/example.com/rrsets/www/A":     object("rrset", "www", map[string]any{"change": true}),
+		"/firewalls/1":                        object("firewall", "edge", nil),
+		"/load_balancers/1":                   object("load_balancer", "lb", map[string]any{"delete": false}),
+		"/zones/example.com":                  object("zone", "example.com", map[string]any{"delete": false}),
+		"/zones/kept.example":                 object("zone", "kept.example", map[string]any{"delete": true}),
+		"/zones/example.com/rrsets/actions/A": object("rrset", "actions", map[string]any{"change": false}),
+		"/storage_boxes/2/subaccounts/3":      object("subaccount", "sub", nil),
+		"/storage_boxes/2/snapshots/4":        object("snapshot", "snap", nil),
+		"/images/9":                           {"image": map[string]any{"id": 9, "name": nil, "description": "nightly", "protection": map[string]any{"delete": false}}},
 	}
 	var sent []string
 	app := quickApp(t, func(w http.ResponseWriter, r *http.Request) {
@@ -222,6 +230,28 @@ func TestGenericCallGuards(t *testing.T) {
 		{"DELETE", "/zones/example.com/rrsets/www/A", "www", false},
 		{"DELETE", "/images/9", "", false},
 		{"DELETE", "/images/9", "nightly", true},
+		{"POST", "/servers/1/actions/disable_backup", "", false},
+		{"POST", "/servers/1/actions/disable_backup", "web", true},
+		{"POST", "/servers/2/actions/disable_backup", "kept", false},
+		{"POST", "/servers/2/actions/reset_password", "kept", false},
+		{"POST", "/storage_boxes/2/actions/reset_password", "vault", false},
+		{"POST", "/storage_boxes/2/actions/rollback_snapshot", "vault", false},
+		{"POST", "/storage_boxes/2/subaccounts/3/actions/reset_subaccount_password", "sub", false},
+		{"DELETE", "/storage_boxes/2/subaccounts/3", "sub", false},
+		{"DELETE", "/storage_boxes/2/snapshots/4", "snap", false},
+		{"POST", "/storage_boxes/1/actions/enable_snapshot_plan", "", false},
+		{"POST", "/storage_boxes/1/actions/enable_snapshot_plan", "box", true},
+		{"DELETE", "/zones/example.com/rrsets/actions/A", "actions", true},
+		{"POST", "/zones/example.com/rrsets/actions/A/actions/set_records", "", false},
+		{"POST", "/zones/example.com/rrsets/actions/A/actions/set_records", "actions", true},
+		{"POST", "/zones/example.com/rrsets/www/A/actions/remove_records", "www", false},
+		{"POST", "/zones/example.com/actions/import_zonefile", "", false},
+		{"POST", "/zones/example.com/actions/import_zonefile", "example.com", true},
+		{"POST", "/zones/kept.example/actions/import_zonefile", "kept.example", false},
+		{"POST", "/firewalls/1/actions/set_rules", "", false},
+		{"POST", "/firewalls/1/actions/set_rules", "edge", true},
+		{"POST", "/load_balancers/1/actions/delete_service", "", false},
+		{"POST", "/load_balancers/1/actions/delete_service", "lb", true},
 		{"DELETE", "/networks/8", "gone", false}, // unreadable target
 		{"POST", "/servers/1/actions/reboot", "", true},
 	} {
@@ -261,7 +291,7 @@ func TestEveryGuardedOperationHasAReadableTarget(t *testing.T) {
 		if op.Method != http.MethodDelete && !guarded {
 			continue
 		}
-		if target, _, _ := strings.Cut(op.Path, "/actions/"); !gets[target] {
+		if target := guardedPath(op.Method, op.Path); !gets[target] {
 			t.Errorf("%s: no GET %s", op.Operation, target)
 		}
 	}
@@ -313,8 +343,12 @@ func TestGenericCallWithoutAReply(t *testing.T) {
 func TestGenericResponseIsBoundedWhileReading(t *testing.T) {
 	release := make(chan struct{})
 	app := quickApp(t, func(w http.ResponseWriter, r *http.Request) {
+		size := maxCloudBody
+		if r.Method != http.MethodGet {
+			size = maxWriteBody
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"x":"` + strings.Repeat("a", maxCloudBody)))
+		_, _ = w.Write([]byte(`{"x":"` + strings.Repeat("a", size)))
 		w.(http.Flusher).Flush()
 		select {
 		case <-release:
@@ -358,5 +392,104 @@ func TestDeleteSSHKeyByName(t *testing.T) {
 	update := callTool(t, session, "update_ssh_key", map[string]any{"id": 0, "name": "x"})
 	if !update.IsError || strings.Contains(toolText(update), "confirm_name") {
 		t.Fatal(toolText(update))
+	}
+}
+
+// Every change is either guarded or named in the security guide with a reason,
+// so a new operation in the catalogue cannot slip through unclassified.
+func TestEveryChangeIsGuardedOrDocumented(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/security.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops, err := catalog.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range ops {
+		if op.Method != http.MethodPost || strings.HasPrefix(op.Operation, "create_") {
+			continue
+		}
+		if !strings.Contains(string(guide), "`"+op.Operation+"`") {
+			t.Errorf("docs/security.md does not name %s", op.Operation)
+		}
+	}
+}
+
+func TestTypedToolsThatDestroyNeedConfirmName(t *testing.T) {
+	var sent []string
+	app := fakeApp(t, func(w http.ResponseWriter, r *http.Request) {
+		server := serverFixture()
+		server["protection"] = map[string]any{"delete": false, "rebuild": false}
+		kept := serverFixture()
+		kept["id"], kept["name"] = 2, "kept"
+		switch r.Method + " " + r.URL.Path {
+		case "GET /servers/1":
+			writeJSON(w, map[string]any{"server": server})
+		case "GET /servers/2":
+			writeJSON(w, map[string]any{"server": kept})
+		case "GET /firewalls/3":
+			writeJSON(w, map[string]any{"firewall": map[string]any{"id": 3, "name": "edge"}})
+		case "POST /servers/1/actions/disable_backup":
+			sent = append(sent, r.URL.Path)
+			writeJSON(w, map[string]any{"action": actionFixture(5, "success")})
+		case "POST /firewalls/3/actions/set_rules":
+			sent = append(sent, r.URL.Path)
+			writeJSON(w, map[string]any{"actions": []any{actionFixture(6, "success")}})
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	session := connect(t, NewServer(app))
+	for _, tc := range []struct {
+		tool    string
+		args    map[string]any
+		allowed bool
+	}{
+		{"server_backup", map[string]any{"id": 1, "action": "disable"}, false},
+		{"server_backup", map[string]any{"id": 1, "action": "disable", "confirm_name": "db"}, false},
+		{"server_backup", map[string]any{"id": 2, "action": "disable", "confirm_name": "kept"}, false},
+		{"server_backup", map[string]any{"id": 1, "action": "disable", "confirm_name": "web"}, true},
+		{"set_firewall_rules", map[string]any{"id": 3, "rules": []any{}}, false},
+		{"set_firewall_rules", map[string]any{"id": 3, "rules": []any{}, "confirm_name": "db"}, false},
+		{"set_firewall_rules", map[string]any{"id": 3, "rules": []any{}, "confirm_name": "edge"}, true},
+	} {
+		sent = nil
+		result := callTool(t, session, tc.tool, tc.args)
+		if result.IsError == tc.allowed || (len(sent) == 1) != tc.allowed {
+			t.Errorf("%s %v: sent=%v %s", tc.tool, tc.args, sent, toolText(result))
+		}
+	}
+}
+
+// A write's one-time credential can sit anywhere in a reply too large to return.
+func TestShortenedWriteKeepsCredentials(t *testing.T) {
+	padding := `"padding":"` + strings.Repeat("a", maxCloudBody) + `"`
+	app := quickApp(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/servers":
+			_, _ = w.Write([]byte(`{` + padding + `,"server":{"id":7},"next_actions":[{"id":8}],"root_password":"once"}`))
+		case "/inference_tokens":
+			_, _ = w.Write([]byte(`{` + padding + `,"inference_token":{"id":9},"key":"once"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	session := connect(t, NewServer(app))
+	for path, wants := range map[string][]string{
+		"/servers":          {`"root_password":"once"`, `"server":{"id":7}`, `"next_actions":[{"id":8}]`},
+		"/inference_tokens": {`"key":"once"`, `"inference_token":{"id":9}`},
+	} {
+		result := callTool(t, session, "cloud_api", map[string]any{"method": "POST", "path": path, "body": "{}"})
+		text := toolText(result)
+		if !result.IsError || len(text) > 8<<10 {
+			t.Fatalf("%s: error=%v length=%d", path, result.IsError, len(text))
+		}
+		for _, want := range append(wants, secretWarning) {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: missing %s", path, want)
+			}
+		}
 	}
 }

@@ -119,9 +119,10 @@ func (a *App) createFirewall(ctx context.Context, _ *mcp.CallToolRequest, in cre
 }
 
 type setRulesIn struct {
-	ID    int64    `json:"id"`
-	Rules []ruleIn `json:"rules" jsonschema:"Replaces every rule. An empty list removes them all."`
-	Wait  *bool    `json:"wait,omitempty" jsonschema:"Wait until the firewall action finishes. Default true."`
+	ID          int64    `json:"id"`
+	Rules       []ruleIn `json:"rules" jsonschema:"Replaces every rule. An empty list removes them all."`
+	ConfirmName string   `json:"confirm_name" jsonschema:"Must exactly match the firewall name. The current rules are discarded."`
+	Wait        *bool    `json:"wait,omitempty" jsonschema:"Wait until the firewall action finishes. Default true."`
 }
 
 type actionsOut struct {
@@ -136,6 +137,9 @@ func (a *App) setFirewallRules(ctx context.Context, _ *mcp.CallToolRequest, in s
 	}
 	fw, err := lookupFirewall(ctx, client, in.ID, "")
 	if err != nil {
+		return nil, actionsOut{}, err
+	}
+	if err = confirmDestroy("firewall", fw.Name, in.ConfirmName, "delete", false); err != nil {
 		return nil, actionsOut{}, err
 	}
 	rules, err := rulesFrom(in.Rules)

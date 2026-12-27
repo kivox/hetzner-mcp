@@ -11,17 +11,24 @@ import (
 	"github.com/kivox/hetzner-mcp/internal/catalog"
 )
 
-// The one rule for destroying or overwriting something, shared by the typed
+// The one rule for destroying data or resetting a password, shared by the typed
 // tools and cloud_api: the caller repeats the live name of the target, and the
 // matching protection is off. cloud_api applies it to every DELETE and to the
-// POST operations below, whose value names the protection that blocks them
-// ("" for none).
+// POST operations below, whose value names the protection that blocks them.
+// docs/security.md lists what is left open, and why.
 var guardedPosts = map[string]string{
+	"delete_load_balancer_service":          "delete",
+	"disable_server_backup":                 "delete", // deletes every backup
+	"enable_storage_box_snapshot_plan":      "delete", // a lower maximum deletes snapshots
+	"import_zone_zonefile":                  "delete",
 	"rebuild_server":                        "rebuild",
-	"reset_server_password":                 "",
-	"reset_storage_box_password":            "",
-	"reset_storage_box_subaccount_password": "",
-	"rollback_storage_box_snapshot":         "",
+	"remove_zone_rrset_records":             "delete",
+	"reset_server_password":                 "delete",
+	"reset_storage_box_password":            "delete",
+	"reset_storage_box_subaccount_password": "delete",
+	"rollback_storage_box_snapshot":         "delete",
+	"set_firewall_rules":                    "delete",
+	"set_zone_rrset_records":                "delete",
 }
 
 func confirmDestroy(kind, name, confirm, protection string, protected bool) error {
@@ -44,23 +51,58 @@ func guardCall(ctx context.Context, client *hcloud.Client, op catalog.Operation,
 	if !guarded {
 		return nil
 	}
-	// An action is guarded by the resource it acts on.
-	target, _, _ := strings.Cut(path, "/actions/")
-	req, err := client.NewRequest(withBodyLimit(ctx, maxCloudBody), "GET", target, nil)
+	target := guardedPath(op.Method, path)
+	kind, found, err := readResource(ctx, client, target)
 	if err != nil {
 		return err
 	}
+	// Record sets have change protection instead of delete protection.
+	if found.Protection["change"] {
+		protection = "change"
+	}
+	if err = confirmDestroy(kind, found.label(), confirm, protection, found.Protection[protection]); err != nil {
+		return err
+	}
+	// A Storage Box's delete protection covers its snapshots and subaccounts.
+	parts := strings.Split(target, "/")
+	if len(parts) > 3 && parts[1] == "storage_boxes" {
+		_, box, err := readResource(ctx, client, strings.Join(parts[:3], "/"))
+		if err != nil {
+			return err
+		}
+		if box.Protection["delete"] {
+			return fmt.Errorf("storage box %q has delete protection enabled. Disable protection first", box.label())
+		}
+	}
+	return nil
+}
+
+// guardedPath is the resource a guarded call destroys or changes. Only a POST
+// ends in an action; a DELETE names its target, which may itself be called
+// "actions" (a DNS record set can).
+func guardedPath(method, path string) string {
+	if method == "POST" {
+		if i := strings.LastIndex(path, "/actions/"); i >= 0 {
+			return path[:i]
+		}
+	}
+	return path
+}
+
+func readResource(ctx context.Context, client *hcloud.Client, path string) (string, guardTarget, error) {
+	req, err := client.NewRequest(withBodyLimit(ctx, maxCloudBody), "GET", path, nil)
+	if err != nil {
+		return "", guardTarget{}, err
+	}
 	var buf bytes.Buffer
 	if _, err = client.Do(req, &buf); err != nil {
-		return fmt.Errorf("nothing was changed: could not read %s to check confirm_name: %w", target, err)
+		return "", guardTarget{}, fmt.Errorf("nothing was changed: could not read %s to check it first: %w", path, err)
 	}
 	kind, found, err := readTarget(buf.Bytes())
 	if err != nil {
-		return fmt.Errorf("nothing was changed: %s: %w", target, err)
+		return "", guardTarget{}, fmt.Errorf("nothing was changed: %s: %w", path, err)
 	}
-	// Record sets protect changes rather than deletion.
-	protected := found.Protection[protection] || (op.Method == "DELETE" && found.Protection["change"])
-	return confirmDestroy(kind, found.label(), confirm, protection, protected)
+	return kind, found, nil
 }
 
 type guardTarget struct {

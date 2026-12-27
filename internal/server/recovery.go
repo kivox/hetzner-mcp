@@ -162,9 +162,10 @@ func (a *App) requestConsole(ctx context.Context, _ *mcp.CallToolRequest, in con
 }
 
 type backupIn struct {
-	ID     int64  `json:"id" jsonschema:"Server id."`
-	Action string `json:"action" jsonschema:"enable or disable."`
-	Wait   *bool  `json:"wait,omitempty" jsonschema:"Wait until the action finishes. Default true."`
+	ID          int64  `json:"id" jsonschema:"Server id."`
+	Action      string `json:"action" jsonschema:"enable or disable. disable deletes all existing backups."`
+	ConfirmName string `json:"confirm_name,omitempty" jsonschema:"Required for disable: the live server name."`
+	Wait        *bool  `json:"wait,omitempty" jsonschema:"Wait until the action finishes. Default true."`
 }
 
 func (a *App) serverBackup(ctx context.Context, _ *mcp.CallToolRequest, in backupIn) (*mcp.CallToolResult, serverActionOut, error) {
@@ -184,6 +185,9 @@ func (a *App) serverBackup(ctx context.Context, _ *mcp.CallToolRequest, in backu
 		// compatibility and ignores it (CHANGELOG 2.14.0, hcloud-go#525).
 		action, _, err = client.Server.EnableBackup(ctx, server, "")
 	case "disable":
+		if err = confirmDestroy("server", server.Name, in.ConfirmName, "delete", server.Protection.Delete); err != nil {
+			return nil, serverActionOut{}, err
+		}
 		action, _, err = client.Server.DisableBackup(ctx, server)
 	default:
 		return nil, serverActionOut{}, fmt.Errorf("action must be enable or disable")

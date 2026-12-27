@@ -42,7 +42,7 @@ func (a *App) register(s *mcp.Server) {
 	}, a.cloudGet)
 	registerTool(a, s, &mcp.Tool{
 		Name:        "cloud_api",
-		Description: "POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Every DELETE, server rebuild, snapshot rollback and password reset also needs confirm_name equal to the live name of the target, with its delete or rebuild protection off. Never include a token or hostname.",
+		Description: "POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Calls that destroy data or reset a password also need confirm_name equal to the live name of the target, with its protection off: every DELETE, rebuild, disable_backup (deletes all existing backups), snapshot rollback and snapshot plan, password resets, firewall set_rules, load balancer delete_service, zone file import, and record set set_records and remove_records. Never include a token or hostname.",
 		Annotations: destructive("Change the API"),
 	}, a.cloudAPI)
 	registerTool(a, s, &mcp.Tool{
@@ -129,7 +129,7 @@ func (a *App) register(s *mcp.Server) {
 	}, a.requestConsole)
 	registerTool(a, s, &mcp.Tool{
 		Name:        "server_backup",
-		Description: "Enable or disable automatic backups. The server sends the action and waits by default.",
+		Description: "Enable or disable automatic backups. Disabling deletes all existing backups of the server, so it needs confirm_name equal to the live name, with delete protection off. The server sends the action and waits by default.",
 		Annotations: replaceState("Change server backups"),
 	}, a.serverBackup)
 	registerTool(a, s, &mcp.Tool{
@@ -243,7 +243,7 @@ func (a *App) register(s *mcp.Server) {
 	}, a.createFirewall)
 	registerTool(a, s, &mcp.Tool{
 		Name:        "set_firewall_rules",
-		Description: "Replace all rules on a firewall. The server sends the full rule list. An empty list clears the firewall.",
+		Description: "Replace all rules on a firewall. The server sends the full rule list. An empty list clears the firewall. The old rules are lost, so confirm_name must match the firewall name.",
 		Annotations: replaceState("Set firewall rules"),
 	}, a.setFirewallRules)
 	registerTool(a, s, &mcp.Tool{
