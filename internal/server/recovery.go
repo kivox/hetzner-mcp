@@ -43,7 +43,7 @@ func (a *App) listISOs(ctx context.Context, _ *mcp.CallToolRequest, in listISOsI
 			return nil, isosOut{}, fmt.Errorf("architecture must be x86 or arm")
 		}
 		opts.Architecture = []hcloud.Architecture{hcloud.Architecture(in.Architecture)}
-		opts.IncludeWildcardArchitecture = true
+		opts.IncludeArchitectureWildcard = true
 	}
 	items, resp, err := client.ISO.List(ctx, opts)
 	if err != nil {
@@ -56,8 +56,8 @@ func (a *App) listISOs(ctx context.Context, _ *mcp.CallToolRequest, in listISOsI
 		if item.Architecture != nil {
 			view.Architecture = string(*item.Architecture)
 		}
-		if !item.Deprecated.IsZero() {
-			view.Deprecated = item.Deprecated.Format("2006-01-02")
+		if item.IsDeprecated() && !item.UnavailableAfter().IsZero() {
+			view.Deprecated = item.UnavailableAfter().Format("2006-01-02")
 		}
 		out.ISOs = append(out.ISOs, view)
 	}
@@ -246,6 +246,7 @@ func (a *App) rebuildServer(ctx context.Context, _ *mcp.CallToolRequest, in rebu
 	if server.ServerType != nil && server.ServerType.Architecture != "" {
 		image, _, err2 = client.Image.GetForArchitecture(ctx, ref, server.ServerType.Architecture)
 	} else {
+		//lint:ignore SA1019 Older server responses omit architecture. Do not guess one for image lookup.
 		image, _, err2 = client.Image.Get(ctx, ref)
 	}
 	if err2 != nil || image == nil {

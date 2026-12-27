@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -57,21 +58,26 @@ func (t apiTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	if limit, ok := req.Context().Value(bodyLimitKey{}).(int); ok {
-		resp.Body = &cappedBody{ReadCloser: resp.Body, left: limit}
+		resp.Body = &cappedBody{ReadCloser: resp.Body, left: limit, write: req.Method != http.MethodGet}
 	}
 	return resp, nil
 }
 
 const previewBytes = 1024
 
-type oversizeError struct{ head []byte }
+type oversizeError struct {
+	head     []byte
+	kept     any
+	complete bool
+}
 
 func (*oversizeError) Error() string { return "response is too large" }
 
 type cappedBody struct {
 	io.ReadCloser
-	left int
-	head []byte // the first bytes, for a preview
+	left   int
+	write  bool
+	prefix []byte
 }
 
 func (c *cappedBody) Read(p []byte) (int, error) {
@@ -79,11 +85,19 @@ func (c *cappedBody) Read(p []byte) (int, error) {
 		p = p[:c.left+1] // one byte past the limit proves it was exceeded
 	}
 	n, err := c.ReadCloser.Read(p)
-	if room := previewBytes - len(c.head); room > 0 {
-		c.head = append(c.head, p[:min(n, room)]...)
+	room := previewBytes - len(c.prefix)
+	if c.write {
+		room = n
+	}
+	if room > 0 {
+		c.prefix = append(c.prefix, p[:min(n, room)]...)
 	}
 	if n > c.left {
-		return c.left, &oversizeError{head: c.head}
+		large := &oversizeError{head: c.prefix[:previewBytes]}
+		if c.write {
+			large.kept, large.complete = scanWrite(io.MultiReader(bytes.NewReader(c.prefix), stallReader{c.ReadCloser}), maxScanBytes)
+		}
+		return c.left, large
 	}
 	c.left -= n
 	return n, err

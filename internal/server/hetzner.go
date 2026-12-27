@@ -28,32 +28,6 @@ func isSecret(field string) bool {
 	return strings.HasSuffix(field, "password")
 }
 
-// salvage keeps what a reply about to be shortened must not lose: credentials,
-// and the ids of its top-level objects.
-func salvage(value any, depth int) (any, bool) {
-	switch v := value.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, x := range v {
-			if isSecret(k) || (k == "id" && depth == 1) {
-				out[k] = x
-			} else if kept, ok := salvage(x, depth+1); ok {
-				out[k] = kept
-			}
-		}
-		return out, len(out) > 0
-	case []any:
-		var out []any
-		for _, x := range v {
-			if kept, ok := salvage(x, depth); ok {
-				out = append(out, kept)
-			}
-		}
-		return out, len(out) > 0
-	}
-	return nil, false
-}
-
 func containsSecret(value any) bool {
 	switch v := value.(type) {
 	case map[string]any:

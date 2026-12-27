@@ -208,7 +208,7 @@ func TestEnableRescue(t *testing.T) {
 			_ = json.NewDecoder(r.Body).Decode(&rescueBody)
 			writeJSON(w, map[string]any{
 				"action":        actionFixture(11, "success"),
-				"root_password": "one-time-password",
+				"root_password": oneTimePassword,
 			})
 		default:
 			http.NotFound(w, r)
@@ -222,7 +222,7 @@ func TestEnableRescue(t *testing.T) {
 	}
 	var out rescueOut
 	structured(t, result, &out)
-	if out.Warning != secretWarning || out.RootPassword != "one-time-password" {
+	if out.Warning != secretWarning || out.RootPassword != oneTimePassword {
 		t.Fatalf("root password %q", out.RootPassword)
 	}
 	if out.Action == nil || out.Action.ID != 11 {
