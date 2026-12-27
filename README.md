@@ -75,7 +75,7 @@ Merge the entry into any existing `mcpServers` object and restart the client.
 | Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
 | Gemini CLI | `~/.gemini/settings.json` |
 | Cursor | `~/.cursor/mcp.json` |
-| pi | Install [the MCP adapter](https://pi.dev/packages/%40piarium/pi-mcp-adapter) with `pi install npm:@piarium/pi-mcp-adapter`, then use `~/.pi/agent/mcp.json` |
+| pi | `~/.pi/agent/mcp.json`, or `.pi/mcp.json` in one project |
 
 ## Access and limits
 
