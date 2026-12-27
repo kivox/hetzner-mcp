@@ -6,7 +6,7 @@ Only tools marked read-only are registered with `--read-only`. Idempotence descr
 | Tool | Read-only | Destructive | Idempotent | Purpose |
 | --- | --- | --- | --- | --- |
 | `apply_firewall` | false | true | true | Apply or remove a firewall on a server or a label selector. Set remove to true to detach it. |
-| `cloud_api` | false | true | false | POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Never include a token or hostname. |
+| `cloud_api` | false | true | false | POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Every DELETE, server rebuild, snapshot rollback and password reset also needs confirm_name equal to the live name of the target, with its delete or rebuild protection off. Never include a token or hostname. |
 | `cloud_get` | true | false | true | GET one API path from find_operations. The server authenticates and performs the request. Read-only. Add query page and per_page when a list is incomplete. |
 | `create_firewall` | false | false | false | Create a firewall and its rules. Apply it afterwards with apply_firewall. |
 | `create_server` | false | false | false | Create a server. The server resolves type, image, location, and SSH keys, then sends the request. Waits by default. Returns a root password only when no SSH key was used. |
@@ -14,7 +14,7 @@ Only tools marked read-only are registered with `--read-only`. Idempotence descr
 | `create_volume` | false | false | false | Create a volume. Size is in GB and can only grow later. The server sends the request and waits by default. |
 | `delete_firewall` | false | true | true | Delete a firewall. confirm_name must match the firewall name. |
 | `delete_server` | false | true | true | Delete a server. confirm_name must exactly match the live name from get_server. |
-| `delete_ssh_key` | false | true | true | Delete an SSH key. confirm_name must match the key name. id may be omitted when confirm_name is the key name. |
+| `delete_ssh_key` | false | true | true | Delete an SSH key. confirm_name must match the key name. id may be omitted: the key is then found by confirm_name. |
 | `describe_project` | true | false | true | Read this Cloud project in one call: the first page of servers plus totals for volumes, firewalls, networks, load balancers, SSH keys, and IPs. Start here. |
 | `disable_server_rescue` | false | true | true | Turn rescue mode off. The server must be rebooted for the normal system to boot again. |
 | `enable_server_rescue` | false | false | false | Turn rescue mode on for a server that is off. Omit ssh_keys to get a one-time root password. Reboot afterwards to boot into rescue. |

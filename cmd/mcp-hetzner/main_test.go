@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,5 +51,23 @@ func TestReadOnlyStdio(t *testing.T) {
 				t.Fatal(names)
 			}
 		})
+	}
+}
+
+// sse was never served; the old alias silently started streamable HTTP.
+func TestUnknownTransportIsRefused(t *testing.T) {
+	if os.Getenv("TEST_MCP_CHILD") == "1" {
+		os.Args = []string{"mcp-hetzner", "--transport", "sse", "--port", "0"}
+		flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+		main()
+		os.Exit(0)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestUnknownTransportIsRefused$")
+	cmd.Env = []string{"TEST_MCP_CHILD=1", "HCLOUD_TOKEN=fake"}
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), `unknown transport "sse"`) {
+		t.Fatalf("err=%v output=%s", err, out)
 	}
 }

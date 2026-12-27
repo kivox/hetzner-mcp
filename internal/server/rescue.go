@@ -16,6 +16,7 @@ type rescueIn struct {
 }
 
 type rescueOut struct {
+	outcome
 	Server       serverView  `json:"server"`
 	Action       *actionView `json:"action,omitempty"`
 	Warning      string      `json:"warning,omitempty"`
@@ -61,20 +62,17 @@ func (a *App) enableServerRescue(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err != nil {
 		return nil, rescueOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, result.Action); err != nil {
-			return nil, rescueOut{}, err
-		}
-	}
-	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
-		server = fresh
-	}
-	return nil, rescueOut{
-		Server:       viewServer(server),
+	out := rescueOut{
 		Action:       viewAction(result.Action),
 		Warning:      warnSecret(result.RootPassword),
 		RootPassword: result.RootPassword,
-	}, nil
+	}
+	res := a.confirm(ctx, in.Wait, &out.outcome, result.Action)
+	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
+		server = fresh
+	}
+	out.Server = viewServer(server)
+	return res, out, nil
 }
 
 type disableRescueIn struct {
@@ -95,13 +93,11 @@ func (a *App) disableServerRescue(ctx context.Context, _ *mcp.CallToolRequest, i
 	if err != nil {
 		return nil, rescueOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, rescueOut{}, err
-		}
-	}
+	out := rescueOut{Action: viewAction(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, rescueOut{Server: viewServer(server), Action: viewAction(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }

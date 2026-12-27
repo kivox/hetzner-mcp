@@ -68,13 +68,11 @@ func (a *App) serverNetwork(ctx context.Context, _ *mcp.CallToolRequest, in serv
 	if err != nil {
 		return nil, serverActionOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, serverActionOut{}, err
-		}
-	}
+	out := serverActionOut{Action: actionValue(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, serverActionOut{Server: viewServer(server), Action: actionValue(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }

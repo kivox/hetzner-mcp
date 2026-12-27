@@ -84,7 +84,8 @@ Merge the entry into any existing `mcpServers` object and restart the client.
   Use a separate trusted session for changes and check the target first.
 - `find_operations` searches both API specs offline. Fill in the path IDs
   and use `cloud_get` for GET. In write mode `cloud_api` supports POST, PUT
-  and DELETE. It can bypass dedicated tools' name checks.
+  and DELETE. Destructive calls need `confirm_name`, as the dedicated
+  tools do. See the [security guide](docs/security.md).
 - Generic requests accept JSON bodies up to 256 KiB. Larger responses
   return a preview and an error. Follow pagination and heed rate limits.
   The catalogue covers published management operations, not inference chat

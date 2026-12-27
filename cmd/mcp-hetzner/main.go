@@ -48,7 +48,7 @@ func main() {
 		if err := mcpServer.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatal(err)
 		}
-	case "http", "sse":
+	case "http":
 		mcpToken := os.Getenv("MCP_AUTH_TOKEN")
 		if err := guardPublicListen(*host, mcpToken); err != nil {
 			log.Fatal(err)

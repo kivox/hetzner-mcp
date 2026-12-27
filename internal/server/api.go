@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -81,10 +82,11 @@ type cloudGetIn struct {
 }
 
 type cloudIn struct {
-	Method string            `json:"method" jsonschema:"POST, PUT, or DELETE. Use cloud_get for GET."`
-	Path   string            `json:"path" jsonschema:"Path copied from find_operations, starting with /. Example: /servers/123/actions/enable_backup. No host and no token."`
-	Query  map[string]string `json:"query,omitempty" jsonschema:"Query string parameters."`
-	Body   string            `json:"body,omitempty" jsonschema:"Raw JSON body, at most 256KB. Omit when the operation has no body."`
+	Method      string            `json:"method" jsonschema:"POST, PUT, or DELETE. Use cloud_get for GET."`
+	Path        string            `json:"path" jsonschema:"Path copied from find_operations, starting with /. Example: /servers/123/actions/enable_backup. No host and no token."`
+	Query       map[string]string `json:"query,omitempty" jsonschema:"Query string parameters."`
+	Body        string            `json:"body,omitempty" jsonschema:"Raw JSON body, at most 256KB. Omit when the operation has no body."`
+	ConfirmName string            `json:"confirm_name,omitempty" jsonschema:"Live name of the target. Required for every DELETE, server rebuild, snapshot rollback and password reset. An image without a name is confirmed by its description."`
 }
 
 type cloudOut struct {
@@ -114,7 +116,7 @@ func normalizeCloudPath(path string) (string, error) {
 }
 
 func (a *App) cloudGet(ctx context.Context, _ *mcp.CallToolRequest, in cloudGetIn) (*mcp.CallToolResult, cloudOut, error) {
-	return a.callCloud(ctx, "GET", in.Path, in.Query, "")
+	return a.callCloud(ctx, "GET", in.Path, in.Query, "", "")
 }
 
 func (a *App) cloudAPI(ctx context.Context, _ *mcp.CallToolRequest, in cloudIn) (*mcp.CallToolResult, cloudOut, error) {
@@ -126,10 +128,10 @@ func (a *App) cloudAPI(ctx context.Context, _ *mcp.CallToolRequest, in cloudIn) 
 	default:
 		return nil, cloudOut{}, fmt.Errorf("method must be POST, PUT, or DELETE")
 	}
-	return a.callCloud(ctx, method, in.Path, in.Query, in.Body)
+	return a.callCloud(ctx, method, in.Path, in.Query, in.Body, in.ConfirmName)
 }
 
-func (a *App) callCloud(ctx context.Context, method, path string, query map[string]string, body string) (*mcp.CallToolResult, cloudOut, error) {
+func (a *App) callCloud(ctx context.Context, method, path string, query map[string]string, body, confirm string) (*mcp.CallToolResult, cloudOut, error) {
 	client, err := a.api()
 	if err != nil {
 		return nil, cloudOut{}, err
@@ -173,7 +175,10 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 		}
 		payload = strings.NewReader(body)
 	}
-	httpReq, err := client.NewRequest(ctx, method, requestPath, payload)
+	if err = guardCall(ctx, client, op, path, confirm); err != nil {
+		return nil, cloudOut{}, err
+	}
+	httpReq, err := client.NewRequest(withBodyLimit(ctx, maxCloudBody), method, requestPath, payload)
 	if err != nil {
 		return nil, cloudOut{}, err
 	}
@@ -186,17 +191,22 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 		"create_storage_box_subaccount", "reset_storage_box_password", "reset_storage_box_subaccount_password":
 		out.Warning = secretWarning
 	}
-	if resp != nil {
+	// A cancelled or broken request leaves resp without an HTTP response.
+	if resp != nil && resp.Response != nil {
 		out.Status = resp.StatusCode
 		_, out.RateLimit = metaOf(resp)
 	}
-	payloadBytes := buf.Bytes()
-	if len(payloadBytes) > maxCloudBody {
+	var tooLarge *oversizeError
+	if errors.As(err, &tooLarge) {
 		out.Truncated = true
+		out.Text = string(tooLarge.head)
 		out.Error = "response is larger than 256KB. Repeat the call with query page and per_page."
-		out.Text = string(payloadBytes[:1024])
+		if method != "GET" {
+			out.Error = "response is larger than 256KB. The change may have been made: read the resource, do not repeat the call."
+		}
 		return &mcp.CallToolResult{IsError: true}, out, nil
 	}
+	payloadBytes := buf.Bytes()
 	if len(payloadBytes) > 0 && json.Valid(payloadBytes) {
 		// Decode into any: json.RawMessage would be inferred as a byte array by
 		// the MCP output schema, which rejects the object bodies the Cloud API

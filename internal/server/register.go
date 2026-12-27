@@ -42,7 +42,7 @@ func (a *App) register(s *mcp.Server) {
 	}, a.cloudGet)
 	registerTool(a, s, &mcp.Tool{
 		Name:        "cloud_api",
-		Description: "POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Never include a token or hostname.",
+		Description: "POST, PUT, or DELETE one API path from find_operations. The server authenticates and performs the request. Use cloud_get for GET. Every DELETE, server rebuild, snapshot rollback and password reset also needs confirm_name equal to the live name of the target, with its delete or rebuild protection off. Never include a token or hostname.",
 		Annotations: destructive("Change the API"),
 	}, a.cloudAPI)
 	registerTool(a, s, &mcp.Tool{
@@ -191,7 +191,7 @@ func (a *App) register(s *mcp.Server) {
 	}, a.createSSHKey)
 	registerTool(a, s, &mcp.Tool{
 		Name:        "delete_ssh_key",
-		Description: "Delete an SSH key. confirm_name must match the key name. id may be omitted when confirm_name is the key name.",
+		Description: "Delete an SSH key. confirm_name must match the key name. id may be omitted: the key is then found by confirm_name.",
 		Annotations: replaceState("Delete SSH key"),
 	}, a.deleteSSHKey)
 	registerTool(a, s, &mcp.Tool{

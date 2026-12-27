@@ -134,23 +134,46 @@ func load() error {
 		}
 		matchers = make([]matcher, 0, len(all))
 		for _, op := range all {
-			matchers = append(matchers, matcher{op: op, re: pathRegexp(op.Path)})
+			re, err := pathRegexp(op.Path)
+			if err != nil {
+				loadErr = err
+				return
+			}
+			matchers = append(matchers, matcher{op: op, re: re})
 		}
 	})
 	return loadErr
 }
 
-func pathRegexp(tmpl string) *regexp.Regexp {
+// pathParams is what the official specs allow in each path parameter: a
+// numeric id everywhere except DNS zones and record sets.
+var pathParams = map[string]string{
+	"id":            numericID,
+	"action_id":     numericID,
+	"subaccount_id": numericID,
+	"snapshot_id":   numericID,
+	"id_or_name":    `[A-Za-z0-9._-]+`,
+	"rr_name":       `[A-Za-z0-9._*@-]+`,
+	"rr_type":       `(?:A|AAAA|CAA|CNAME|DS|HINFO|HTTPS|MX|NS|PTR|RP|SOA|SRV|SVCB|TLSA|TXT)`,
+}
+
+const numericID = `[1-9][0-9]*`
+
+func pathRegexp(tmpl string) (*regexp.Regexp, error) {
 	var b strings.Builder
 	b.WriteByte('^')
 	for _, part := range strings.Split(strings.Trim(tmpl, "/"), "/") {
 		b.WriteByte('/')
 		if strings.HasPrefix(part, "{") && strings.HasSuffix(part, "}") {
-			b.WriteString(`[^/]+`)
+			pattern, ok := pathParams[part[1:len(part)-1]]
+			if !ok {
+				return nil, fmt.Errorf("catalog: unknown path parameter %s in %s", part, tmpl)
+			}
+			b.WriteString(pattern)
 			continue
 		}
 		b.WriteString(regexp.QuoteMeta(part))
 	}
 	b.WriteByte('$')
-	return regexp.MustCompile(b.String())
+	return regexp.Compile(b.String())
 }

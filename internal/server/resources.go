@@ -193,7 +193,12 @@ func (a *App) createSSHKey(ctx context.Context, _ *mcp.CallToolRequest, in creat
 	return nil, viewSSHKey(result), nil
 }
 
-func (a *App) deleteSSHKey(ctx context.Context, _ *mcp.CallToolRequest, in deleteIn) (*mcp.CallToolResult, deletedOut, error) {
+type deleteSSHKeyIn struct {
+	ID          int64  `json:"id,omitempty" jsonschema:"SSH key id. Omit to find the key by confirm_name."`
+	ConfirmName string `json:"confirm_name" jsonschema:"Must exactly match the key name. Read it first."`
+}
+
+func (a *App) deleteSSHKey(ctx context.Context, _ *mcp.CallToolRequest, in deleteSSHKeyIn) (*mcp.CallToolResult, deletedOut, error) {
 	client, err := a.api()
 	if err != nil {
 		return nil, deletedOut{}, err
@@ -202,8 +207,8 @@ func (a *App) deleteSSHKey(ctx context.Context, _ *mcp.CallToolRequest, in delet
 	if err != nil {
 		return nil, deletedOut{}, err
 	}
-	if key.Name != in.ConfirmName {
-		return nil, deletedOut{}, fmt.Errorf("confirm_name %q does not match ssh key %q", in.ConfirmName, key.Name)
+	if err = confirmDestroy("ssh key", key.Name, in.ConfirmName, "delete", false); err != nil {
+		return nil, deletedOut{}, err
 	}
 	if _, err = client.SSHKey.Delete(ctx, key); err != nil {
 		return nil, deletedOut{}, err
@@ -260,7 +265,7 @@ func lookupSSHKey(ctx context.Context, client *hcloud.Client, id int64, name str
 		}
 		return key, nil
 	}
-	return nil, fmt.Errorf("pass id or confirm_name")
+	return nil, fmt.Errorf("pass the ssh key id from list_ssh_keys")
 }
 
 type volumesOut struct {
@@ -301,8 +306,10 @@ type createVolumeIn struct {
 }
 
 type volumeOut struct {
-	Volume volumeView  `json:"volume"`
-	Action *actionView `json:"action,omitempty"`
+	outcome
+	Volume      volumeView   `json:"volume"`
+	Action      *actionView  `json:"action,omitempty"`
+	NextActions []actionView `json:"next_actions,omitempty"`
 }
 
 func (a *App) createVolume(ctx context.Context, _ *mcp.CallToolRequest, in createVolumeIn) (*mcp.CallToolResult, volumeOut, error) {
@@ -344,12 +351,8 @@ func (a *App) createVolume(ctx context.Context, _ *mcp.CallToolRequest, in creat
 	if err != nil {
 		return nil, volumeOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, result.Action); err != nil {
-			return nil, volumeOut{}, err
-		}
-	}
-	return nil, volumeOut{Volume: viewVolume(result.Volume), Action: viewAction(result.Action)}, nil
+	out := volumeOut{Volume: viewVolume(result.Volume), Action: viewAction(result.Action), NextActions: viewActions(result.NextActions)}
+	return a.confirm(ctx, in.Wait, &out.outcome, result.Action), out, nil
 }
 
 type volumeRef struct {
@@ -459,10 +462,7 @@ func (a *App) volumeAction(ctx context.Context, _ *mcp.CallToolRequest, in volum
 		}
 		action, _, err = client.Volume.Resize(ctx, volume, in.Size)
 	case "delete":
-		if volume.Name != in.ConfirmName {
-			return nil, volumeOut{}, fmt.Errorf("confirm_name %q does not match volume %q", in.ConfirmName, volume.Name)
-		}
-		if err = refuseProtected("volume", volume.Name, volume.Protection.Delete); err != nil {
+		if err = confirmDestroy("volume", volume.Name, in.ConfirmName, "delete", volume.Protection.Delete); err != nil {
 			return nil, volumeOut{}, err
 		}
 		if _, err = client.Volume.Delete(ctx, volume); err != nil {
@@ -475,13 +475,11 @@ func (a *App) volumeAction(ctx context.Context, _ *mcp.CallToolRequest, in volum
 	if err != nil {
 		return nil, volumeOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, volumeOut{}, err
-		}
-	}
+	out := volumeOut{Action: viewAction(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Volume.GetByID(ctx, volume.ID); getErr == nil && fresh != nil {
 		volume = fresh
 	}
-	return nil, volumeOut{Volume: viewVolume(volume), Action: viewAction(action)}, nil
+	out.Volume = viewVolume(volume)
+	return res, out, nil
 }

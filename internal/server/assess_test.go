@@ -28,12 +28,17 @@ func TestIncompletePageAndSlowDown(t *testing.T) {
 	}
 }
 
-func TestRefuseProtected(t *testing.T) {
-	if err := refuseProtected("server", "web", false); err != nil {
+func TestConfirmDestroy(t *testing.T) {
+	if err := confirmDestroy("server", "web", "web", "delete", false); err != nil {
 		t.Fatal(err)
 	}
-	err := refuseProtected("server", "web", true)
-	if err == nil || err.Error() == "" {
-		t.Fatal("expected a protection error")
+	for _, err := range []error{
+		confirmDestroy("server", "web", "web", "delete", true),
+		confirmDestroy("server", "web", "db", "delete", false),
+		confirmDestroy("server", "", "", "delete", false),
+	} {
+		if err == nil {
+			t.Fatal("expected a refusal")
+		}
 	}
 }

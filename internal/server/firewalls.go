@@ -125,6 +125,7 @@ type setRulesIn struct {
 }
 
 type actionsOut struct {
+	outcome
 	Actions []actionView `json:"actions"`
 }
 
@@ -145,12 +146,8 @@ func (a *App) setFirewallRules(ctx context.Context, _ *mcp.CallToolRequest, in s
 	if err != nil {
 		return nil, actionsOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, actions...); err != nil {
-			return nil, actionsOut{}, err
-		}
-	}
-	return nil, actionsOut{Actions: viewActions(actions)}, nil
+	out := actionsOut{Actions: viewActions(actions)}
+	return a.confirm(ctx, in.Wait, &out.outcome, actions...), out, nil
 }
 
 type applyFirewallIn struct {
@@ -198,12 +195,8 @@ func (a *App) applyFirewall(ctx context.Context, _ *mcp.CallToolRequest, in appl
 	if err != nil {
 		return nil, actionsOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, actions...); err != nil {
-			return nil, actionsOut{}, err
-		}
-	}
-	return nil, actionsOut{Actions: viewActions(actions)}, nil
+	out := actionsOut{Actions: viewActions(actions)}
+	return a.confirm(ctx, in.Wait, &out.outcome, actions...), out, nil
 }
 
 func (a *App) deleteFirewall(ctx context.Context, _ *mcp.CallToolRequest, in deleteIn) (*mcp.CallToolResult, deletedOut, error) {
@@ -215,8 +208,8 @@ func (a *App) deleteFirewall(ctx context.Context, _ *mcp.CallToolRequest, in del
 	if err != nil {
 		return nil, deletedOut{}, err
 	}
-	if fw.Name != in.ConfirmName {
-		return nil, deletedOut{}, fmt.Errorf("confirm_name %q does not match firewall %q", in.ConfirmName, fw.Name)
+	if err = confirmDestroy("firewall", fw.Name, in.ConfirmName, "delete", false); err != nil {
+		return nil, deletedOut{}, err
 	}
 	if _, err = client.Firewall.Delete(ctx, fw); err != nil {
 		return nil, deletedOut{}, err

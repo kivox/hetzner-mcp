@@ -46,7 +46,7 @@ func pageQuery(p page) map[string]string {
 }
 
 func (a *App) listStorageBoxes(ctx context.Context, _ *mcp.CallToolRequest, in page) (*mcp.CallToolResult, cloudOut, error) {
-	return a.callCloud(ctx, "GET", "/storage_boxes", pageQuery(in), "")
+	return a.callCloud(ctx, "GET", "/storage_boxes", pageQuery(in), "", "")
 }
 
 type storageBoxIn struct {
@@ -57,7 +57,7 @@ func (a *App) getStorageBox(ctx context.Context, _ *mcp.CallToolRequest, in stor
 	if in.ID <= 0 {
 		return nil, cloudOut{}, fmt.Errorf("positive Storage Box id required")
 	}
-	return a.callCloud(ctx, "GET", fmt.Sprintf("/storage_boxes/%d", in.ID), nil, "")
+	return a.callCloud(ctx, "GET", fmt.Sprintf("/storage_boxes/%d", in.ID), nil, "", "")
 }
 
 type modelsIn struct {
@@ -71,5 +71,5 @@ func (a *App) listInferenceModels(ctx context.Context, _ *mcp.CallToolRequest, i
 	if in.Name != "" {
 		q["name"] = in.Name
 	}
-	return a.callCloud(ctx, "GET", "/inference_models", q, "")
+	return a.callCloud(ctx, "GET", "/inference_models", q, "", "")
 }

@@ -83,10 +83,12 @@ type createServerIn struct {
 }
 
 type createServerOut struct {
-	Server       serverView  `json:"server"`
-	Action       *actionView `json:"action,omitempty"`
-	Warning      string      `json:"warning,omitempty"`
-	RootPassword string      `json:"root_password,omitempty" jsonschema:"Set only when no SSH key was used. Do not repeat or log it."`
+	outcome
+	Server       serverView   `json:"server"`
+	Action       *actionView  `json:"action,omitempty"`
+	NextActions  []actionView `json:"next_actions,omitempty"`
+	Warning      string       `json:"warning,omitempty"`
+	RootPassword string       `json:"root_password,omitempty" jsonschema:"Set only when no SSH key was used. Do not repeat or log it."`
 }
 
 func (a *App) createServer(ctx context.Context, _ *mcp.CallToolRequest, in createServerIn) (*mcp.CallToolResult, createServerOut, error) {
@@ -127,20 +129,20 @@ func (a *App) createServer(ctx context.Context, _ *mcp.CallToolRequest, in creat
 	if err != nil {
 		return nil, createServerOut{}, err
 	}
+	out := createServerOut{
+		Action:       viewAction(result.Action),
+		NextActions:  viewActions(result.NextActions),
+		Warning:      warnSecret(result.RootPassword),
+		RootPassword: result.RootPassword,
+	}
+	res := a.confirm(ctx, in.Wait, &out.outcome, result.Action)
 	if wantWait(in.Wait) {
-		if err = a.wait(ctx, result.Action); err != nil {
-			return nil, createServerOut{}, err
-		}
 		if fresh, _, getErr := client.Server.GetByID(ctx, result.Server.ID); getErr == nil && fresh != nil {
 			result.Server = fresh
 		}
 	}
-	return nil, createServerOut{
-		Server:       viewServer(result.Server),
-		Action:       viewAction(result.Action),
-		Warning:      warnSecret(result.RootPassword),
-		RootPassword: result.RootPassword,
-	}, nil
+	out.Server = viewServer(result.Server)
+	return res, out, nil
 }
 
 type deleteIn struct {
@@ -149,6 +151,7 @@ type deleteIn struct {
 }
 
 type deletedOut struct {
+	outcome
 	Deleted bool        `json:"deleted"`
 	ID      int64       `json:"id"`
 	Name    string      `json:"name"`
@@ -169,10 +172,7 @@ func (a *App) deleteServer(ctx context.Context, _ *mcp.CallToolRequest, in delet
 	if err != nil {
 		return nil, deletedOut{}, err
 	}
-	if server.Name != in.ConfirmName {
-		return nil, deletedOut{}, fmt.Errorf("confirm_name %q does not match server %q", in.ConfirmName, server.Name)
-	}
-	if err = refuseProtected("server", server.Name, server.Protection.Delete); err != nil {
+	if err = confirmDestroy("server", server.Name, in.ConfirmName, "delete", server.Protection.Delete); err != nil {
 		return nil, deletedOut{}, err
 	}
 	result, _, err := client.Server.DeleteWithResult(ctx, server)
@@ -180,15 +180,14 @@ func (a *App) deleteServer(ctx context.Context, _ *mcp.CallToolRequest, in delet
 		return nil, deletedOut{}, err
 	}
 	out := deletedOut{Deleted: true, ID: server.ID, Name: server.Name}
+	var res *mcp.CallToolResult
 	if result != nil {
 		out.Action = viewAction(result.Action)
-		if wantWait(in.Wait) {
-			if err = a.wait(ctx, result.Action); err != nil {
-				return nil, deletedOut{}, err
-			}
+		if res = a.confirm(ctx, in.Wait, &out.outcome, result.Action); res != nil {
+			out.Deleted = false
 		}
 	}
-	return nil, out, nil
+	return res, out, nil
 }
 
 type serverPowerIn struct {
@@ -198,6 +197,7 @@ type serverPowerIn struct {
 }
 
 type serverPowerOut struct {
+	outcome
 	Server serverView `json:"server"`
 	Action actionView `json:"action"`
 }
@@ -229,15 +229,13 @@ func (a *App) serverPower(ctx context.Context, _ *mcp.CallToolRequest, in server
 	if err != nil {
 		return nil, serverPowerOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, serverPowerOut{}, err
-		}
-	}
+	out := serverPowerOut{Action: actionValue(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, serverPowerOut{Server: viewServer(server), Action: actionValue(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }
 
 func (a *App) lookupServer(ctx context.Context, client *hcloud.Client, id int64, name string) (*hcloud.Server, error) {

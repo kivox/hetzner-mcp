@@ -1,8 +1,6 @@
 package server
 
 import (
-	"fmt"
-
 	"github.com/hetznercloud/hcloud-go/v2/hcloud"
 )
 
@@ -75,14 +73,6 @@ func viewServer(s *hcloud.Server) serverView {
 		view.Protection = &protectionView{Delete: s.Protection.Delete, Rebuild: s.Protection.Rebuild}
 	}
 	return view
-}
-
-// refuseProtected stops a delete before the API does, and tells the agent why.
-func refuseProtected(kind, name string, protected bool) error {
-	if !protected {
-		return nil
-	}
-	return fmt.Errorf("%s %q has delete protection enabled. Disable protection before deleting it", kind, name)
 }
 
 func viewAction(a *hcloud.Action) *actionView {

@@ -75,6 +75,7 @@ type serverISOIn struct {
 }
 
 type serverActionOut struct {
+	outcome
 	Server serverView `json:"server"`
 	Action actionView `json:"action"`
 }
@@ -112,15 +113,13 @@ func (a *App) serverISO(ctx context.Context, _ *mcp.CallToolRequest, in serverIS
 	if err != nil {
 		return nil, serverActionOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, serverActionOut{}, err
-		}
-	}
+	out := serverActionOut{Action: actionValue(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, serverActionOut{Server: viewServer(server), Action: actionValue(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }
 
 type consoleIn struct {
@@ -129,6 +128,7 @@ type consoleIn struct {
 }
 
 type consoleOut struct {
+	outcome
 	Server   serverView  `json:"server"`
 	Action   *actionView `json:"action,omitempty"`
 	WSSURL   string      `json:"wss_url"`
@@ -151,18 +151,14 @@ func (a *App) requestConsole(ctx context.Context, _ *mcp.CallToolRequest, in con
 	if err != nil {
 		return nil, consoleOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, result.Action); err != nil {
-			return nil, consoleOut{}, err
-		}
-	}
-	return nil, consoleOut{
+	out := consoleOut{
 		Server:   viewServer(server),
 		Action:   viewAction(result.Action),
 		WSSURL:   result.WSSURL,
 		Warning:  warnSecret(result.Password),
 		Password: result.Password,
-	}, nil
+	}
+	return a.confirm(ctx, in.Wait, &out.outcome, result.Action), out, nil
 }
 
 type backupIn struct {
@@ -195,15 +191,13 @@ func (a *App) serverBackup(ctx context.Context, _ *mcp.CallToolRequest, in backu
 	if err != nil {
 		return nil, serverActionOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, serverActionOut{}, err
-		}
-	}
+	out := serverActionOut{Action: actionValue(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, serverActionOut{Server: viewServer(server), Action: actionValue(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }
 
 type rebuildIn struct {
@@ -215,6 +209,7 @@ type rebuildIn struct {
 }
 
 type rebuildOut struct {
+	outcome
 	Server       serverView  `json:"server"`
 	Action       *actionView `json:"action,omitempty"`
 	Warning      string      `json:"warning,omitempty"`
@@ -232,11 +227,8 @@ func (a *App) rebuildServer(ctx context.Context, _ *mcp.CallToolRequest, in rebu
 	if err != nil {
 		return nil, rebuildOut{}, err
 	}
-	if server.Name != in.ConfirmName {
-		return nil, rebuildOut{}, fmt.Errorf("confirm_name %q does not match server %q", in.ConfirmName, server.Name)
-	}
-	if server.Protection.Rebuild {
-		return nil, rebuildOut{}, fmt.Errorf("server %q has rebuild protection enabled. Disable protection before rebuilding it", server.Name)
+	if err = confirmDestroy("server", server.Name, in.ConfirmName, "rebuild", server.Protection.Rebuild); err != nil {
+		return nil, rebuildOut{}, err
 	}
 	ref := strings.TrimSpace(in.Image)
 	if ref == "" {
@@ -263,18 +255,15 @@ func (a *App) rebuildServer(ctx context.Context, _ *mcp.CallToolRequest, in rebu
 	if err != nil {
 		return nil, rebuildOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, result.Action); err != nil {
-			return nil, rebuildOut{}, err
-		}
-	}
-	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
-		server = fresh
-	}
-	return nil, rebuildOut{
-		Server:       viewServer(server),
+	out := rebuildOut{
 		Action:       viewAction(result.Action),
 		Warning:      warnSecret(result.RootPassword),
 		RootPassword: result.RootPassword,
-	}, nil
+	}
+	res := a.confirm(ctx, in.Wait, &out.outcome, result.Action)
+	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
+		server = fresh
+	}
+	out.Server = viewServer(server)
+	return res, out, nil
 }

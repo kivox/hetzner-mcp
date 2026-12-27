@@ -67,13 +67,11 @@ func (a *App) setServerProtection(ctx context.Context, _ *mcp.CallToolRequest, i
 	if err != nil {
 		return nil, serverPowerOut{}, err
 	}
-	if wantWait(in.Wait) {
-		if err = a.wait(ctx, action); err != nil {
-			return nil, serverPowerOut{}, err
-		}
-	}
+	out := serverPowerOut{Action: actionValue(action)}
+	res := a.confirm(ctx, in.Wait, &out.outcome, action)
 	if fresh, _, getErr := client.Server.GetByID(ctx, server.ID); getErr == nil && fresh != nil {
 		server = fresh
 	}
-	return nil, serverPowerOut{Server: viewServer(server), Action: actionValue(action)}, nil
+	out.Server = viewServer(server)
+	return res, out, nil
 }
