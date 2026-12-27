@@ -74,10 +74,7 @@ func (a *App) findOperations(_ context.Context, _ *mcp.CallToolRequest, in findI
 	}, nil
 }
 
-const (
-	maxCloudBody = 256 << 10 // the largest reply a caller gets back
-	maxWriteBody = 8 << 20   // a write's reply is read this far, to keep its credentials
-)
+const maxCloudBody = 256 << 10
 
 type cloudGetIn struct {
 	Path  string            `json:"path" jsonschema:"GET path copied from find_operations, starting with /. Example: /networks. No host and no token."`
@@ -155,7 +152,7 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 	case hcloud.HetznerEndpoint:
 		client = a.Hetzner
 		if client == nil {
-			return nil, cloudOut{}, fmt.Errorf("Hetzner API client unavailable")
+			return nil, cloudOut{}, fmt.Errorf("the Hetzner API client is unavailable")
 		}
 	default:
 		return nil, cloudOut{}, fmt.Errorf("untrusted API endpoint")
@@ -181,11 +178,7 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 	if err = guardCall(ctx, client, op, path, confirm); err != nil {
 		return nil, cloudOut{}, err
 	}
-	limit := maxCloudBody
-	if method != "GET" {
-		limit = maxWriteBody
-	}
-	httpReq, err := client.NewRequest(withBodyLimit(ctx, limit), method, requestPath, payload)
+	httpReq, err := client.NewRequest(withBodyLimit(ctx, maxCloudBody), method, requestPath, payload)
 	if err != nil {
 		return nil, cloudOut{}, err
 	}
@@ -209,26 +202,18 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 		out.Text = string(tooLarge.head)
 		out.Error = "response is larger than 256KB. Repeat the call with query page and per_page."
 		if method != "GET" {
-			out.Error = "response is too large to read. The change may have been made: read the resource, do not repeat the call."
+			out.Body = tooLarge.kept
+			if containsSecret(out.Body) {
+				out.Warning = secretWarning
+			}
+			out.Error = "response is larger than 256KB and was shortened to its credentials and ids. The change may have been made: read the resource, do not repeat the call."
+			if !tooLarge.complete {
+				out.Error += " The scan was incomplete. A credential may be missing."
+			}
 		}
 		return &mcp.CallToolResult{IsError: true}, out, nil
 	}
 	payloadBytes := buf.Bytes()
-	if len(payloadBytes) > maxCloudBody { // only a write is read this far
-		out.Truncated = true
-		out.Text = string(payloadBytes[:previewBytes])
-		var decoded any
-		if json.Unmarshal(payloadBytes, &decoded) == nil {
-			if kept, ok := salvage(decoded, 0); ok {
-				out.Body = kept
-			}
-			if containsSecret(decoded) {
-				out.Warning = secretWarning
-			}
-		}
-		out.Error = "response is larger than 256KB and was shortened to its credentials and ids. The change may have been made: read the resource, do not repeat the call."
-		return &mcp.CallToolResult{IsError: true}, out, nil
-	}
 	if len(payloadBytes) > 0 && json.Valid(payloadBytes) {
 		// Decode into any: json.RawMessage would be inferred as a byte array by
 		// the MCP output schema, which rejects the object bodies the Cloud API

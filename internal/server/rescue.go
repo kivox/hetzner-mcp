@@ -43,6 +43,7 @@ func (a *App) enableServerRescue(ctx context.Context, _ *mcp.CallToolRequest, in
 		kind = string(hcloud.ServerRescueTypeLinux64)
 	}
 	switch hcloud.ServerRescueType(kind) {
+	//lint:ignore SA1019 Preserve explicit linux32 requests from existing callers.
 	case hcloud.ServerRescueTypeLinux64, hcloud.ServerRescueTypeLinux32:
 	default:
 		return nil, rescueOut{}, fmt.Errorf("type must be linux64 or linux32")

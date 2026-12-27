@@ -58,7 +58,7 @@ func (a *App) listActions(ctx context.Context, _ *mcp.CallToolRequest, in listAc
 		return nil, actionsPageOut{}, err
 	}
 	if len(in.IDs) == 0 {
-		return nil, actionsPageOut{}, fmt.Errorf("Hetzner requires at least one action id for the project-wide list. Pass ids, or use list_server_actions for one server's history")
+		return nil, actionsPageOut{}, fmt.Errorf("pass at least one action id for the project-wide list. Pass ids, or use list_server_actions for one server's history")
 	}
 	opts, err := in.listOpts()
 	if err != nil {

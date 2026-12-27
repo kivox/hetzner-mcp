@@ -345,10 +345,10 @@ func TestGenericResponseIsBoundedWhileReading(t *testing.T) {
 	app := quickApp(t, func(w http.ResponseWriter, r *http.Request) {
 		size := maxCloudBody
 		if r.Method != http.MethodGet {
-			size = maxWriteBody
+			size = 8 << 20
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"x":"` + strings.Repeat("a", size)))
+		_, _ = w.Write([]byte(`{"token":"early","x":"` + strings.Repeat("a", size)))
 		w.(http.Flusher).Flush()
 		select {
 		case <-release:
@@ -364,6 +364,9 @@ func TestGenericResponseIsBoundedWhileReading(t *testing.T) {
 			body = "{}"
 		}
 		res, out, err := app.callCloud(ctx, method, "/storage_boxes", nil, body, "")
+		if method == "POST" && (!strings.Contains(out.Error, "credential may be missing") || !containsSecret(out.Body) || out.Warning != secretWarning) {
+			t.Fatal("stalled response lost credential or warning")
+		}
 		if err != nil || res == nil || !out.Truncated || len(out.Text) != previewBytes || !strings.Contains(out.Error, says) {
 			t.Fatalf("%s: truncated=%v text=%d error=%q err=%v", method, out.Truncated, len(out.Text), out.Error, err)
 		}
@@ -464,7 +467,7 @@ func TestTypedToolsThatDestroyNeedConfirmName(t *testing.T) {
 
 // A write's one-time credential can sit anywhere in a reply too large to return.
 func TestShortenedWriteKeepsCredentials(t *testing.T) {
-	padding := `"padding":"` + strings.Repeat("a", maxCloudBody) + `"`
+	padding := `"padding":"` + strings.Repeat("a", 9<<20) + `"`
 	app := quickApp(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
