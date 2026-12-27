@@ -15,10 +15,10 @@ Download the archive for your OS and CPU from
 against SHA256SUMS, extract it and put `mcp-hetzner` (Windows, `mcp-hetzner.exe`)
 on PATH. Choose darwin for macOS and arm64 for Apple silicon.
 
-Or use Go 1.25 or later with the module's current development branch:
+Or use Go 1.25 or later:
 
 ```sh
-go install github.com/kivox/hetzner-mcp/cmd/mcp-hetzner@develop
+go install github.com/kivox/hetzner-mcp/cmd/mcp-hetzner@latest
 mcp-hetzner --version
 ```
 
