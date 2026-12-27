@@ -72,7 +72,7 @@ func (s *writeScan) value(depth, objects int, keep bool) (any, bool) {
 	if first := s.next(); first == 0 {
 		return nil, false
 	} else if first == end {
-		return nil, !keep
+		return nil, true
 	}
 	if s.UnreadByte() != nil {
 		return nil, false

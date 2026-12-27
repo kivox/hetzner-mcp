@@ -359,6 +359,7 @@ func TestGenericResponseIsBoundedWhileReading(t *testing.T) {
 	for method, says := range map[string]string{"GET": "per_page", "POST": "do not repeat"} {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		start := time.Now()
 		body := ""
 		if method == "POST" {
 			body = "{}"
@@ -369,6 +370,11 @@ func TestGenericResponseIsBoundedWhileReading(t *testing.T) {
 		}
 		if err != nil || res == nil || !out.Truncated || len(out.Text) != previewBytes || !strings.Contains(out.Error, says) {
 			t.Fatalf("%s: truncated=%v text=%d error=%q err=%v", method, out.Truncated, len(out.Text), out.Error, err)
+		}
+		// The scan must bound its stall: it should answer well before the
+		// 5s client timeout, proving the short idle stall fires.
+		if elapsed := time.Since(start); elapsed > 3*time.Second {
+			t.Fatalf("%s: stall not bounded, took %v", method, elapsed)
 		}
 	}
 }

@@ -14,3 +14,21 @@ func TestScanWriteCeiling(t *testing.T) {
 		t.Fatal("expected only completed credentials and top-level resource ids")
 	}
 }
+
+// An empty object inside a kept value must not abort the scan: the sibling
+// credential still has to be kept (reviewer finding on scan.go).
+func TestScanWriteEmptyContainerKeepsSibling(t *testing.T) {
+	padding := `"padding":"` + strings.Repeat("a", 9<<20) + `"`
+	body := `{` + padding + `,"token":{"labels":{}},"root_password":"once"}`
+	got, complete := scanWrite(strings.NewReader(body), maxScanBytes)
+	if !complete {
+		t.Fatal("scan must complete past an empty container")
+	}
+	obj, ok := got.(map[string]any)
+	if !ok {
+		t.Fatalf("expected object, got %T", got)
+	}
+	if obj["root_password"] != "once" {
+		t.Fatalf("root_password lost: %v", obj)
+	}
+}
