@@ -1,6 +1,4 @@
-// Package catalog is the agent-facing index of the Hetzner Cloud OpenAPI spec.
-// It is generated from https://docs.hetzner.cloud/cloud.spec.json so a model
-// can find any operation without loading all 190 tools into its prompt.
+// Package catalog indexes both official Hetzner API specifications.
 package catalog
 
 import (
@@ -18,6 +16,7 @@ var raw []byte
 
 // Operation is one Cloud API call.
 type Operation struct {
+	BaseURL   string `json:"base_url"`
 	Method    string `json:"method"`
 	Path      string `json:"path"`
 	Operation string `json:"operation"`

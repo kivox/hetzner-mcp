@@ -115,7 +115,7 @@ func TestRequestConsole(t *testing.T) {
 	}
 	var out consoleOut
 	structured(t, result, &out)
-	if out.WSSURL == "" || out.Password != "console-pass" {
+	if out.Warning != secretWarning || out.WSSURL == "" || out.Password != "console-pass" {
 		t.Fatalf("console out %+v", out)
 	}
 	if out.Action == nil || out.Action.ID != 30 {
@@ -199,7 +199,7 @@ func TestRebuildServer(t *testing.T) {
 	}
 	var out rebuildOut
 	structured(t, result, &out)
-	if out.RootPassword != "rebuild-pass" || out.Action == nil || out.Action.ID != 50 {
+	if out.Warning != secretWarning || out.RootPassword != "rebuild-pass" || out.Action == nil || out.Action.ID != 50 {
 		t.Fatalf("rebuild out %+v", out)
 	}
 

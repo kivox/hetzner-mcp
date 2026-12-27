@@ -1,0 +1,8 @@
+{
+  "name": "kivox",
+  "metadata": {"description": "MCP tools for Hetzner projects."},
+  "owner": {"name": "kivox"},
+  "plugins": [
+    {"name": "hetzner-mcp", "source": "./", "description": "Read-only Hetzner tools and a server safety checklist."}
+  ]
+}

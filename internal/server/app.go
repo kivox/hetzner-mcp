@@ -16,7 +16,7 @@ The server authenticates and performs every HTTP request. Never pass an API toke
 Read before you change anything. Use list or get tools, then act on the id and name they return.
 delete tools require confirm_name to equal the live resource name.
 Prefer server_power action "shutdown" (graceful) over "poweroff" (hard).
-create_server and power actions wait until Hetzner finishes unless you set wait to false. A root password is returned only when the server was created without an SSH key. Repeat it to the user once.
+create_server and power actions wait until Hetzner finishes unless you set wait to false. A root password is returned only when the server was created without an SSH key. Never repeat or log passwords, console URLs or inference tokens.
 When no dedicated tool exists, call find_operations. Then cloud_get for a GET, or cloud_api for POST, PUT, or DELETE. Copy the path. A /v1 prefix is accepted. The server sends the request.
 If incomplete or next_page is set, call again with that page. The first page is not the whole project.
 If rate_limit.slow_down is true, stop and wait instead of retrying.
@@ -24,7 +24,9 @@ If protection.delete is true, do not call a delete tool. If protection.rebuild i
 
 // App is the authenticated Hetzner client shared by every tool.
 type App struct {
-	Client *hcloud.Client
+	Client   *hcloud.Client
+	Hetzner  *hcloud.Client
+	ReadOnly bool
 }
 
 // NewServer builds the MCP server. Client may be nil; tool calls then explain
@@ -33,11 +35,15 @@ func NewServer(app *App) *mcp.Server {
 	if app == nil {
 		app = &App{}
 	}
+	guide := instructions
+	if app.ReadOnly {
+		guide = "Read-only session. Use list and get tools. For other GET operations use find_operations then cloud_get. Never pass or repeat credentials. Follow pagination and rate limits."
+	}
 	s := mcp.NewServer(&mcp.Implementation{
 		Name:    "mcp-hetzner",
 		Version: Version,
 		Title:   "Hetzner Cloud",
-	}, &mcp.ServerOptions{Instructions: instructions})
+	}, &mcp.ServerOptions{Instructions: guide})
 	app.register(s)
 	return s
 }
@@ -71,13 +77,7 @@ func (a *App) wait(ctx context.Context, actions ...*hcloud.Action) error {
 }
 
 func readOnly(title string) *mcp.ToolAnnotations {
-	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true}
-}
-
-// additive marks a tool that changes state without destroying anything and
-// reaches the same result when it is called twice.
-func additive(title string) *mcp.ToolAnnotations {
-	return &mcp.ToolAnnotations{Title: title, DestructiveHint: boolPtr(false), IdempotentHint: true}
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, DestructiveHint: boolPtr(false), IdempotentHint: true}
 }
 
 // creates marks a tool that produces something new on every call, either a

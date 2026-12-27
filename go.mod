@@ -1,4 +1,4 @@
-module github.com/tcpsystems/hetzner-mcp
+module github.com/kivox/hetzner-mcp
 
 go 1.25.0
 

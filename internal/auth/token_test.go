@@ -3,6 +3,7 @@ package auth
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,5 +51,17 @@ token = "dev-token"
 	token, _, err = Resolve()
 	if err != nil || token != "dev-token" {
 		t.Fatalf("context override: %v %q", err, token)
+	}
+}
+
+func TestMalformedConfigDoesNotEchoContents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cli.toml")
+	if err := os.WriteFile(path, []byte("token = fake-project-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HCLOUD_CONFIG", path)
+	t.Setenv("HCLOUD_TOKEN", "")
+	if _, _, err := Resolve(); err == nil || strings.Contains(err.Error(), "fake-project-secret") {
+		t.Fatal("unsafe config error")
 	}
 }

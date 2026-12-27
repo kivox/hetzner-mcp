@@ -1,0 +1,7 @@
+{
+  "hetzner": {
+    "command": "mcp-hetzner",
+    "args": ["--read-only"],
+    "env": {"HCLOUD_TOKEN": "${HCLOUD_TOKEN}"}
+  }
+}

@@ -12,11 +12,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/tcpsystems/hetzner-mcp/internal/auth"
-	"github.com/tcpsystems/hetzner-mcp/internal/server"
+	"github.com/kivox/hetzner-mcp/internal/auth"
+	"github.com/kivox/hetzner-mcp/internal/server"
 )
 
 func main() {
+	ro, err := strconv.ParseBool(env("MCP_READ_ONLY", "false"))
+	if err != nil {
+		log.Fatal("MCP_READ_ONLY must be a boolean")
+	}
+	flag.BoolVar(&ro, "read-only", ro, "register only read tools")
 	transport := flag.String("transport", "stdio", "stdio or http. http is the streamable MCP endpoint.")
 	host := flag.String("host", env("MCP_HOST", "127.0.0.1"), "HTTP listen host")
 	port := flag.Int("port", envInt("MCP_PORT", 8080), "HTTP listen port")
@@ -27,13 +32,13 @@ func main() {
 		return
 	}
 
-	app := &server.App{}
+	app := &server.App{ReadOnly: ro}
 	token, source, err := auth.Resolve()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "mcp-hetzner: %s\n", err)
 		fmt.Fprintf(os.Stderr, "mcp-hetzner: tools that call Hetzner will fail until a token is available\n")
 	} else {
-		app.Client = server.NewClient(token)
+		app.Client, app.Hetzner = server.NewClients(token)
 		fmt.Fprintf(os.Stderr, "mcp-hetzner: authenticated via %s\n", source)
 	}
 

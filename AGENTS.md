@@ -1,4 +1,4 @@
-# tcpsystems/hetzner-mcp — Contributor & Agent Guide
+# kivox/hetzner-mcp — Contributor & Agent Guide
 
 `hetzner-mcp` (`cmd/mcp-hetzner`) is the Model Context Protocol (MCP) server for managing a Hetzner Cloud project on behalf of connected agents without exposing `HCLOUD_TOKEN` in agent contexts.
 
@@ -12,6 +12,5 @@
    - Keep `gofmt` clean across `cmd/` and `internal/`.
 3. **Hetzner Safety Policy**:
    - Never run port scans, abuse-triggering probes, or unauthorized network traffic from Hetzner Cloud nodes.
-4. **Branch & Identity Model**:
+4. **Branch Model**:
    - Default branch is `develop`; release branch is `production`.
-   - Commit as `Petar Markov <petar@petarmarkov.co.uk>` using Conventional Commits.

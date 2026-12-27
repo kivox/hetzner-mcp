@@ -49,7 +49,7 @@ func Resolve() (token, source string, err error) {
 	}
 	var schema fileSchema
 	if err = toml.Unmarshal(data, &schema); err != nil {
-		return "", "", fmt.Errorf("read %s: %w", path, err)
+		return "", "", fmt.Errorf("invalid hcloud configuration in %s", path)
 	}
 	name := os.Getenv("HCLOUD_CONTEXT")
 	if name == "" {

@@ -1,76 +1,99 @@
-# Hetzner Cloud MCP
+# Hetzner MCP
 
-Repository: github.com/tcpsystems/hetzner-mcp (product name: Hetzner Cloud MCP). An MCP server that manages one Hetzner Cloud project: it holds the project token and calls the Hetzner Cloud API on behalf of the agents connected to it.
+Unofficial, not affiliated with Hetzner. This MIT-licensed MCP server gives a
+client access to one project's Cloud resources, Storage Boxes and inference
+configuration. It runs locally over stdio by default.
 
-## Status
+**Start with `--read-only` and a read-only project token.** Ask your client
+to run `describe_project`, then `list_storage_boxes` or `list_inference_models`.
+Use `get_server` to check a specific name and ID.
 
-Live. Releases are cut from version tags and published as archives with checksums; the latest release is v0.3.0. Observed 2026-11-09.
+## Install
 
-## Why it exists
+Download the archive for your OS and CPU from
+[Releases](https://github.com/kivox/hetzner-mcp/releases), verify its SHA-256
+against SHA256SUMS, extract it and put `mcp-hetzner` (Windows, `mcp-hetzner.exe`)
+on PATH. Choose darwin for macOS and arm64 for Apple silicon.
 
-A project runs Hetzner Cloud resources and wants its agents to act through one MCP server instead of passing API tokens into every tool. The server resolves the project token once at startup and attaches it to every Hetzner Cloud request. Agents never see a token, a hostname, or an Authorization header.
+Or use Go 1.25 or later with the module's current development branch:
 
-## Quickstart
-
-Build and run with stdio transport, the default for local agents:
-
-```bash
-go build -o mcp-hetzner ./cmd/mcp-hetzner
+```sh
+go install github.com/kivox/hetzner-mcp/cmd/mcp-hetzner@develop
+mcp-hetzner --version
 ```
 
-`./mcp-hetzner --version` prints the build version ("dev" for a local build) and exits 0.
+Provide HCLOUD_TOKEN through the server's environment using your secret
+manager. Alternatively, use the active hcloud CLI context in
+`~/.config/hcloud/cli.toml`. HCLOUD_CONTEXT selects a different context and
+HCLOUD_CONFIG selects a different file. Never paste credentials into chat.
+Restart the server after changing credentials.
 
-Run the server. The project token comes from HCLOUD_TOKEN in the environment, or from the active context in ~/.config/hcloud/cli.toml (context name from HCLOUD_CONTEXT). Never paste a real token into a command you share.
+## Connect a client
 
-```bash
-HCLOUD_TOKEN=... ./mcp-hetzner
+Choose one setup. Use the full executable path if your client cannot find it.
+GUI clients may need the hcloud context because they start outside your shell.
+
+**Claude Code** with HCLOUD_TOKEN in the environment, install the read-only
+plugin and its safe-server skill after installing the binary:
+
+```text
+/plugin install hetzner-mcp --marketplace kivox/hetzner-mcp
 ```
 
-The server stays attached to stdio. Close stdin to stop it.
+For a direct connection without the plugin:
 
-For streamable HTTP:
-
-```bash
-./mcp-hetzner --transport http --host 127.0.0.1 --port 8080
+```sh
+claude mcp add --transport stdio hetzner -- mcp-hetzner --read-only
 ```
 
-It listens on loopback only. A listener on any other host is refused unless MCP_AUTH_TOKEN is set, because the endpoint holds the project token; the process then exits non-zero (cmd/mcp-hetzner/guard.go).
+**Codex** can use the hcloud context. For environment authentication, use
+this entry in `~/.codex/config.toml` to forward the variable explicitly.
 
-Check any change:
-
-```bash
-go build ./...
-go vet ./...
-go test ./...
+```toml
+[mcp_servers.hetzner]
+command = "mcp-hetzner"
+args = ["--read-only"]
+env_vars = ["HCLOUD_TOKEN"]
 ```
 
-Each exits 0 when the tree is clean. This is the repository gate; there is no separate gate script.
+**Claude Desktop, Gemini CLI, Cursor and pi** use the following JSON.
+Merge the entry into any existing `mcpServers` object and restart the client.
 
-## Architecture
-
-One agent speaks MCP to mcp-hetzner, which turns each tool call into a Hetzner Cloud API call and returns the result:
-
-```mermaid
-graph LR
-    A[MCP agent] -->|stdio or streamable HTTP| B[mcp-hetzner]
-    B -->|HTTPS bearer token| C[Hetzner Cloud API]
+```json
+{
+  "mcpServers": {
+    "hetzner": {
+      "command": "mcp-hetzner",
+      "args": ["--read-only"]
+    }
+  }
+}
 ```
 
-The binary resolves the project token at startup (internal/auth/token.go), builds one authenticated hcloud client, and registers every MCP tool against it (internal/server/app.go). State-changing tools wait for the run to finish unless wait is false, and paged results continue with next_page. Where no dedicated tool exists, find_operations returns a Cloud API path and cloud_get or cloud_api performs the request (internal/server/register.go).
+| Client | Where to put it |
+| --- | --- |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Cursor | `~/.cursor/mcp.json` |
+| pi | Install [the MCP adapter](https://pi.dev/packages/%40piarium/pi-mcp-adapter) with `pi install npm:@piarium/pi-mcp-adapter`, then use `~/.pi/agent/mcp.json` |
 
-## API and configuration summary
+## Access and limits
 
-Configuration is environment only: HCLOUD_TOKEN, HCLOUD_CONTEXT, HCLOUD_CONFIG, MCP_HOST, MCP_PORT, MCP_AUTH_TOKEN. Flags: -transport (stdio or http, default stdio), -host (default 127.0.0.1), -port (default 8080), -version (print and exit).
+- `--read-only` or `MCP_READ_ONLY=true` omits all changes, including
+  `cloud_api`. With neither option the binary registers write tools too.
+  Use a separate trusted session for changes and check the target first.
+- `find_operations` searches both API specs offline. Fill in the path IDs
+  and use `cloud_get` for GET. In write mode `cloud_api` supports POST, PUT
+  and DELETE. It can bypass dedicated tools' name checks.
+- Generic requests accept JSON bodies up to 256 KiB. Larger responses
+  return a preview and an error. Follow pagination and heed rate limits.
+  The catalogue covers published management operations, not inference chat
+  or Storage Box file transfers. Access depends on project permissions.
+- The server keeps the project token out of tool calls. Newly issued
+  credentials can appear in results. Do not repeat or log them.
+- For local HTTP use `mcp-hetzner --read-only --transport http` on
+  `http://127.0.0.1:8080/`. Non-loopback binds require MCP_AUTH_TOKEN.
+  Read the [security guide](docs/security.md) before exposing a listener.
 
-The server calls the Hetzner Cloud API (https://api.hetzner.cloud/v1) through hcloud-go and speaks MCP through modelcontextprotocol/go-sdk. Tool groups: project overview (describe_project), servers, actions, server types, images, locations, SSH keys, volumes, firewalls, private networks, load balancers, primary IPs, and floating IPs. The full tool set is registered in internal/server/register.go; endpoint lists are not copied here — read them from the code.
-
-## Security and operations
-
-Exposure boundary: the HTTP listener binds to loopback by default, and a non-loopback host is refused unless MCP_AUTH_TOKEN requires a bearer token on every request (cmd/mcp-hetzner/guard.go). The project token never travels to or from an agent: tools never accept a token, and the server attaches it to each request itself (internal/auth/token.go). Logs go to stderr. The release version is stamped by the linker at build time (internal/server/version.go).
-
-## Further documentation
-
-- CONTRIBUTING.md — how to run, check, and contribute to this repository
-- hcloud-go — https://github.com/hetznercloud/hcloud-go — Hetzner Cloud API client
-- modelcontextprotocol/go-sdk — https://github.com/modelcontextprotocol/go-sdk — MCP protocol SDK
-- Releases — https://github.com/tcpsystems/hetzner-mcp/releases — version-tagged archives and checksums
+See the [tool reference](docs/tools.md), [change log](CHANGELOG.md),
+[contributing guide](CONTRIBUTING.md) and [security reports](SECURITY.md).

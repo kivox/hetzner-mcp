@@ -18,7 +18,8 @@ type rescueIn struct {
 type rescueOut struct {
 	Server       serverView  `json:"server"`
 	Action       *actionView `json:"action,omitempty"`
-	RootPassword string      `json:"root_password,omitempty" jsonschema:"Set only when no SSH key was used. Show it once."`
+	Warning      string      `json:"warning,omitempty"`
+	RootPassword string      `json:"root_password,omitempty" jsonschema:"Set only when no SSH key was used. Do not repeat or log it."`
 }
 
 // enableServerRescue turns rescue mode on. Hetzner only accepts this while the
@@ -71,6 +72,7 @@ func (a *App) enableServerRescue(ctx context.Context, _ *mcp.CallToolRequest, in
 	return nil, rescueOut{
 		Server:       viewServer(server),
 		Action:       viewAction(result.Action),
+		Warning:      warnSecret(result.RootPassword),
 		RootPassword: result.RootPassword,
 	}, nil
 }

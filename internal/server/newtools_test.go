@@ -222,7 +222,7 @@ func TestEnableRescue(t *testing.T) {
 	}
 	var out rescueOut
 	structured(t, result, &out)
-	if out.RootPassword != "one-time-password" {
+	if out.Warning != secretWarning || out.RootPassword != "one-time-password" {
 		t.Fatalf("root password %q", out.RootPassword)
 	}
 	if out.Action == nil || out.Action.ID != 11 {

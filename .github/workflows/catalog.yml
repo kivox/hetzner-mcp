@@ -1,0 +1,26 @@
+name: Check Hetzner operations
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Compare methods and paths against both official specs
+        run: |
+          operations() {
+            jq -r '.[] | "\(.method) \(.base_url)\(.path) (\(.operation))"' internal/catalog/operations.json | sort
+          }
+          operations > checked-in
+          go run ./tools/...
+          operations > upstream
+          diff -U0 checked-in upstream

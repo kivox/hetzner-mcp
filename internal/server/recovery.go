@@ -132,7 +132,8 @@ type consoleOut struct {
 	Server   serverView  `json:"server"`
 	Action   *actionView `json:"action,omitempty"`
 	WSSURL   string      `json:"wss_url"`
-	Password string      `json:"password" jsonschema:"One-time console password. Show it once."`
+	Warning  string      `json:"warning,omitempty"`
+	Password string      `json:"password" jsonschema:"One-time console password. Do not repeat or log it."`
 }
 
 // requestConsole opens the noVNC console for a server. The URL and password are
@@ -159,6 +160,7 @@ func (a *App) requestConsole(ctx context.Context, _ *mcp.CallToolRequest, in con
 		Server:   viewServer(server),
 		Action:   viewAction(result.Action),
 		WSSURL:   result.WSSURL,
+		Warning:  warnSecret(result.Password),
 		Password: result.Password,
 	}, nil
 }
@@ -215,7 +217,8 @@ type rebuildIn struct {
 type rebuildOut struct {
 	Server       serverView  `json:"server"`
 	Action       *actionView `json:"action,omitempty"`
-	RootPassword string      `json:"root_password,omitempty" jsonschema:"Set only when the image needed no SSH key. Show it once."`
+	Warning      string      `json:"warning,omitempty"`
+	RootPassword string      `json:"root_password,omitempty" jsonschema:"Set only when the image needed no SSH key. Do not repeat or log it."`
 }
 
 // rebuildServer reinstalls a server from an image. The disk is erased, so the
@@ -271,6 +274,7 @@ func (a *App) rebuildServer(ctx context.Context, _ *mcp.CallToolRequest, in rebu
 	return nil, rebuildOut{
 		Server:       viewServer(server),
 		Action:       viewAction(result.Action),
+		Warning:      warnSecret(result.RootPassword),
 		RootPassword: result.RootPassword,
 	}, nil
 }

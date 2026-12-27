@@ -10,7 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tcpsystems/hetzner-mcp/internal/catalog"
+	"github.com/hetznercloud/hcloud-go/v2/hcloud"
+	"github.com/kivox/hetzner-mcp/internal/catalog"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -31,6 +32,10 @@ type tagCount struct {
 }
 
 func (a *App) findOperations(_ context.Context, _ *mcp.CallToolRequest, in findIn) (*mcp.CallToolResult, findOut, error) {
+	hint := "Use cloud_get for GET and cloud_api for POST, PUT or DELETE. Fill in path IDs. Do not send a token."
+	if a.ReadOnly {
+		hint = "Only GET operations are available in this session. Fill in path IDs and use cloud_get."
+	}
 	if strings.TrimSpace(in.Query) == "" {
 		counts, err := catalog.Tags()
 		if err != nil {
@@ -48,7 +53,7 @@ func (a *App) findOperations(_ context.Context, _ *mcp.CallToolRequest, in findI
 		})
 		return nil, findOut{
 			Tags: tags,
-			Hint: "Pass query to narrow this. Use cloud_get for a GET path and cloud_api for POST, PUT, or DELETE. The server sends the authenticated request.",
+			Hint: "Pass query to narrow this. " + hint,
 		}, nil
 	}
 	limit := in.Limit
@@ -64,7 +69,7 @@ func (a *App) findOperations(_ context.Context, _ *mcp.CallToolRequest, in findI
 	}
 	return nil, findOut{
 		Operations: ops,
-		Hint:       "Use cloud_get when method is GET. Use cloud_api for POST, PUT, and DELETE. Copy the path and fill ids. Do not send a token.",
+		Hint:       hint,
 	}, nil
 }
 
@@ -83,6 +88,7 @@ type cloudIn struct {
 }
 
 type cloudOut struct {
+	Warning   string   `json:"warning,omitempty"`
 	Status    int      `json:"status"`
 	Operation string   `json:"operation,omitempty"`
 	Path      string   `json:"path"`
@@ -100,7 +106,8 @@ func normalizeCloudPath(path string) (string, error) {
 	if strings.HasPrefix(path, "/v1/") {
 		path = strings.TrimPrefix(path, "/v1")
 	}
-	if !strings.HasPrefix(path, "/") || strings.Contains(path, "..") || strings.Contains(path, "://") || strings.ContainsAny(path, "?#") {
+	if !strings.HasPrefix(path, "/") || strings.Contains(path, "..") ||
+		strings.ContainsAny(path, "?#%\\") || strings.Contains(path, "//") || strings.Contains(path+"/", "/./") {
 		return "", fmt.Errorf("path must be an absolute Cloud API path from find_operations, without a query string")
 	}
 	return path, nil
@@ -136,7 +143,17 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 		return nil, cloudOut{}, err
 	}
 	if !ok {
-		return nil, cloudOut{}, fmt.Errorf("%s %s is not in the Hetzner Cloud API. Call find_operations", method, path)
+		return nil, cloudOut{}, fmt.Errorf("%s %s is not in the Hetzner API catalogue. Call find_operations", method, path)
+	}
+	switch op.BaseURL {
+	case hcloud.Endpoint:
+	case hcloud.HetznerEndpoint:
+		client = a.Hetzner
+		if client == nil {
+			return nil, cloudOut{}, fmt.Errorf("Hetzner API client unavailable")
+		}
+	default:
+		return nil, cloudOut{}, fmt.Errorf("untrusted API endpoint")
 	}
 	if len(body) > maxCloudBody {
 		return nil, cloudOut{}, fmt.Errorf("body is %d bytes; the limit is %d", len(body), maxCloudBody)
@@ -163,6 +180,12 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 	var buf bytes.Buffer
 	resp, err := client.Do(httpReq, &buf)
 	out := cloudOut{Path: op.Path, Operation: op.Operation}
+	switch op.Operation {
+	case "create_inference_token", "create_server", "enable_server_rescue", "rebuild_server",
+		"request_server_console", "reset_server_password", "create_storage_box",
+		"create_storage_box_subaccount", "reset_storage_box_password", "reset_storage_box_subaccount_password":
+		out.Warning = secretWarning
+	}
 	if resp != nil {
 		out.Status = resp.StatusCode
 		_, out.RateLimit = metaOf(resp)
@@ -181,6 +204,9 @@ func (a *App) callCloud(ctx context.Context, method, path string, query map[stri
 		var decoded any
 		if decodeErr := json.Unmarshal(payloadBytes, &decoded); decodeErr == nil {
 			out.Body = decoded
+			if containsSecret(decoded) {
+				out.Warning = secretWarning
+			}
 		}
 	} else if len(payloadBytes) > 0 {
 		out.Text = string(payloadBytes)

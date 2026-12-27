@@ -1,0 +1,9 @@
+{
+  "name": "hetzner-mcp",
+  "network": {"hosts": ["api.hetzner.cloud", "api.hetzner.com"]},
+  "author": {"name": "kivox"},
+  "version": "0.3.0",
+  "description": "Inspect a Hetzner project with the installed mcp-hetzner binary.",
+  "repository": "https://github.com/kivox/hetzner-mcp",
+  "license": "MIT"
+}
