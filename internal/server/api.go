@@ -123,7 +123,10 @@ func (a *App) cloudGet(ctx context.Context, _ *mcp.CallToolRequest, in cloudGetI
 }
 
 func (a *App) cloudAPI(ctx context.Context, _ *mcp.CallToolRequest, in cloudIn) (*mcp.CallToolResult, cloudOut, error) {
-	if !a.allowWrites() {
+	if a.ReadOnly {
+		return nil, cloudOut{}, fmt.Errorf("the server runs read-only: write operations are disabled")
+	}
+	if !a.AllowWrites {
 		return nil, cloudOut{}, fmt.Errorf("write operations are disabled in this session: start the server with --allow-writes to enable them")
 	}
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
