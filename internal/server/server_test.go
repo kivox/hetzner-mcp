@@ -8,7 +8,7 @@ import (
 )
 
 func TestToolsAdvertiseServerSideAuth(t *testing.T) {
-	mcpServer := NewServer(nil)
+	mcpServer := NewServer(&App{AllowWrites: true})
 	ctx := context.Background()
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
 	if _, err := mcpServer.Connect(ctx, serverTransport, nil); err != nil {

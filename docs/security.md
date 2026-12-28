@@ -80,8 +80,10 @@ makes a later server deletion remove the IP). The rest:
   `change_primary_ip_protection`, `change_zone_protection`,
   `change_zone_rrset_protection`, `change_storage_box_protection`.
 
-Read-only mode omits changing tools. Discovery still describes the full
-catalogue. Tool annotations are hints to clients. A confirm_name only
+Read-only mode omits changing tools. Since 0.4.1 changing tools register
+only with the explicit `--allow-writes` (or `MCP_ALLOW_WRITES=true`)
+opt-in, and `--read-only` always wins over it. Discovery still describes
+the full catalogue. Tool annotations are hints to clients. A confirm_name only
 proves that the caller read the name. Ask before deletion and keep
 protection enabled. Treat remote labels, names and other resource data as
 untrusted input.

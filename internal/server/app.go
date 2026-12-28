@@ -29,6 +29,10 @@ type App struct {
 	Hetzner  *hcloud.Client
 	ReadOnly bool
 
+	// AllowWrites is the explicit operator opt-in for write tools. Read-only
+	// always wins: with ReadOnly set, no write tool registers or runs.
+	AllowWrites bool
+
 	waitLimit time.Duration // 0 means actionTimeout
 }
 
@@ -41,8 +45,11 @@ func NewServer(app *App) *mcp.Server {
 		app = &App{}
 	}
 	guide := instructions
-	if app.ReadOnly {
+	switch {
+	case app.ReadOnly:
 		guide = "Read-only session. Use list and get tools. For other GET operations use find_operations then cloud_get. Never pass or repeat credentials. Follow pagination and rate limits."
+	case !app.allowWrites():
+		guide = "Write tools are disabled in this session. Use list and get tools, find_operations and cloud_get. Start the server with --allow-writes to enable write tools. Never pass or repeat credentials. Follow pagination and rate limits."
 	}
 	s := mcp.NewServer(&mcp.Implementation{
 		Name:    "mcp-hetzner",

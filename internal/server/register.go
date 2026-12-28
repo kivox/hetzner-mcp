@@ -3,10 +3,19 @@ package server
 import "github.com/modelcontextprotocol/go-sdk/mcp"
 
 func registerTool[I, O any](a *App, s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[I, O]) {
-	if a.ReadOnly && (t.Annotations == nil || !t.Annotations.ReadOnlyHint) {
+	// A tool is a write tool unless it is annotated ReadOnlyHint. Write tools
+	// need the explicit operator opt-in; --read-only suppresses them.
+	isWrite := t.Annotations == nil || !t.Annotations.ReadOnlyHint
+	if isWrite && (a.ReadOnly || !a.allowWrites()) {
 		return
 	}
 	mcp.AddTool(s, t, h)
+}
+
+// allowWrites reports whether write tools may register and run. It is the
+// explicit operator opt-in; read-only always wins over it.
+func (a *App) allowWrites() bool {
+	return a != nil && a.AllowWrites && !a.ReadOnly
 }
 
 func replaceState(title string) *mcp.ToolAnnotations {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - unreleased
+
+- **Breaking:** changing tools (including `cloud_api`) now register only
+  with the explicit `--allow-writes` or `MCP_ALLOW_WRITES=true`; without
+  the opt-in the server exposes no changes. `--read-only` always wins
+  over `--allow-writes`. Read tools register as before.
+- `cloud_api` refuses with an actionable error when writes are disabled.
+- The gate runs the tests under the race detector.
+
 ## 0.4.0 - 2026-12-27
 
 - Moved the Go module to github.com/kivox/hetzner-mcp.

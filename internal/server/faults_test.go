@@ -25,7 +25,7 @@ func quickApp(t *testing.T, handler http.HandlerFunc) *App {
 		hcloud.WithHTTPClient(apiHTTPClient()),
 		hcloud.WithPollOpts(hcloud.PollOpts{BackoffFunc: hcloud.ConstantBackoff(time.Millisecond)}),
 	)
-	return &App{Client: client, Hetzner: client}
+	return &App{Client: client, Hetzner: client, AllowWrites: true}
 }
 
 // changes serves every mutation that starts an action. Action 5 then reports

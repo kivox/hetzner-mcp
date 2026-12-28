@@ -16,7 +16,7 @@ func TestToolReference(t *testing.T) {
 	var rows []string
 	reads := map[string]bool{}
 	for _, ro := range []bool{false, true} {
-		session := connect(t, NewServer(&App{ReadOnly: ro}))
+		session := connect(t, NewServer(&App{ReadOnly: ro, AllowWrites: !ro}))
 		for tool, err := range session.Tools(context.Background(), nil) {
 			if err != nil {
 				t.Fatal(err)
@@ -44,7 +44,7 @@ func TestToolReference(t *testing.T) {
 	}
 	sort.Strings(rows)
 	const path = "../../docs/tools.md"
-	doc := "# MCP tools\n\nGenerated with `go test ./internal/server -run TestToolReference -update-tools`.\nOnly tools marked read-only are registered with `--read-only`. Idempotence describes the intended effect of repeating identical arguments.\n\n| Tool | Read-only | Destructive | Idempotent | Purpose |\n| --- | --- | --- | --- | --- |\n" + strings.Join(rows, "\n") + "\n"
+	doc := "# MCP tools\n\nGenerated with `go test ./internal/server -run TestToolReference -update-tools`.\nOnly tools marked read-only are registered with `--read-only`. Write tools (not read-only) register only with the explicit `--allow-writes` opt-in; `--read-only` always wins over it. Idempotence describes the intended effect of repeating identical arguments.\n\n| Tool | Read-only | Destructive | Idempotent | Purpose |\n| --- | --- | --- | --- | --- |\n" + strings.Join(rows, "\n") + "\n"
 	if *updateTools {
 		if err := os.WriteFile(path, []byte(doc), 0644); err != nil {
 			t.Fatal(err)

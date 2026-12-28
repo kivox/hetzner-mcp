@@ -21,19 +21,23 @@ func TestReadOnlyStdio(t *testing.T) {
 		os.Exit(0)
 	}
 	for _, tc := range []struct {
-		name, env string
-		args      []string
-		write     bool
+		name, env, writes string
+		args              []string
+		write             bool
 	}{
-		{"default", "", nil, true},
-		{"flag", "", []string{"--read-only"}, false},
-		{"environment", "true", nil, false},
+		{"default", "", "", nil, false},
+		{"flag", "", "", []string{"--read-only"}, false},
+		{"environment", "true", "", nil, false},
+		{"allow-writes", "", "", []string{"--allow-writes"}, true},
+		{"allow-writes-env", "", "true", nil, true},
+		{"read-only-wins", "", "", []string{"--read-only", "--allow-writes"}, false},
+		{"read-only-env-wins", "true", "true", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestReadOnlyStdio$", "--"}, tc.args...)...)
-			cmd.Env = []string{"TEST_MCP_CHILD=1", "MCP_READ_ONLY=" + tc.env, "HCLOUD_TOKEN=fake"}
+			cmd.Env = []string{"TEST_MCP_CHILD=1", "MCP_READ_ONLY=" + tc.env, "MCP_ALLOW_WRITES=" + tc.writes, "HCLOUD_TOKEN=fake"}
 			c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "dev"}, nil)
 			session, err := c.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 			if err != nil {
@@ -47,7 +51,7 @@ func TestReadOnlyStdio(t *testing.T) {
 				}
 				names[tool.Name] = true
 			}
-			if !names["cloud_get"] || names["cloud_api"] != tc.write || names["delete_server"] != tc.write {
+			if !names["cloud_get"] || names["cloud_api"] != tc.write || names["delete_server"] != tc.write || names["create_server"] != tc.write {
 				t.Fatal(names)
 			}
 		})

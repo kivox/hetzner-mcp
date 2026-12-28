@@ -423,7 +423,7 @@ func TestListFiltersAreValidated(t *testing.T) {
 }
 
 func TestCreateToolsAreNotIdempotent(t *testing.T) {
-	session := connect(t, NewServer(nil))
+	session := connect(t, NewServer(&App{AllowWrites: true}))
 	for tool, err := range session.Tools(context.Background(), nil) {
 		if err != nil {
 			t.Fatal(err)
@@ -447,7 +447,7 @@ func TestCreateToolsAreNotIdempotent(t *testing.T) {
 // Every request_console call mints a new one-time token and password, so it is
 // not idempotent and must not be advertised as safe to repeat.
 func TestRequestConsoleIsNotIdempotent(t *testing.T) {
-	session := connect(t, NewServer(nil))
+	session := connect(t, NewServer(&App{AllowWrites: true}))
 	for tool, err := range session.Tools(context.Background(), nil) {
 		if err != nil {
 			t.Fatal(err)
@@ -467,7 +467,7 @@ func TestRequestConsoleIsNotIdempotent(t *testing.T) {
 }
 
 func TestEveryToolIsAnnotated(t *testing.T) {
-	session := connect(t, NewServer(nil))
+	session := connect(t, NewServer(&App{AllowWrites: true}))
 	seen := map[string]bool{}
 	for tool, err := range session.Tools(context.Background(), nil) {
 		if err != nil {

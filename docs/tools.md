@@ -1,7 +1,7 @@
 # MCP tools
 
 Generated with `go test ./internal/server -run TestToolReference -update-tools`.
-Only tools marked read-only are registered with `--read-only`. Idempotence describes the intended effect of repeating identical arguments.
+Only tools marked read-only are registered with `--read-only`. Write tools (not read-only) register only with the explicit `--allow-writes` opt-in; `--read-only` always wins over it. Idempotence describes the intended effect of repeating identical arguments.
 
 | Tool | Read-only | Destructive | Idempotent | Purpose |
 | --- | --- | --- | --- | --- |
