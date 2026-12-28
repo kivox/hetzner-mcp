@@ -37,7 +37,7 @@ func TestListServersUsesTheServerToken(t *testing.T) {
 		hcloud.WithToken("test-token"),
 		hcloud.WithEndpoint(api.URL),
 		hcloud.WithHTTPClient(api.Client()),
-	)}
+	), AllowWrites: true}
 	session := connect(t, NewServer(app))
 	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "list_servers",

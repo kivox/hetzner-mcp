@@ -80,7 +80,9 @@ Merge the entry into any existing `mcpServers` object and restart the client.
 ## Access and limits
 
 - `--read-only` or `MCP_READ_ONLY=true` omits all changes, including
-  `cloud_api`. With neither option the binary registers write tools too.
+  `cloud_api`. Write tools register only with the explicit `--allow-writes`
+  or `MCP_ALLOW_WRITES=true`; with neither option the binary exposes no
+  changes, and `--read-only` always wins over `--allow-writes`.
   Use a separate trusted session for changes and check the target first.
 - `find_operations` searches both API specs offline. Fill in the path IDs
   and use `cloud_get` for GET. In write mode `cloud_api` supports POST, PUT

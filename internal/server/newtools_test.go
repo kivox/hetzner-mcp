@@ -302,7 +302,7 @@ func TestGetAndUpdateVolume(t *testing.T) {
 }
 
 func TestNewToolsAreAdvertised(t *testing.T) {
-	session := connect(t, NewServer(nil))
+	session := connect(t, NewServer(&App{AllowWrites: true}))
 	want := []string{
 		"list_actions", "list_server_actions",
 		"enable_server_rescue", "disable_server_rescue",
@@ -340,7 +340,7 @@ func fakeApp(t *testing.T, handler http.HandlerFunc) *App {
 		hcloud.WithToken("test-token"),
 		hcloud.WithEndpoint(api.URL),
 		hcloud.WithHTTPClient(api.Client()),
-	)}
+	), AllowWrites: true}
 }
 
 func callTool(t *testing.T, session *mcp.ClientSession, name string, args map[string]any) *mcp.CallToolResult {

@@ -22,6 +22,11 @@ func main() {
 		log.Fatal("MCP_READ_ONLY must be a boolean")
 	}
 	flag.BoolVar(&ro, "read-only", ro, "register only read tools")
+	aw, err := strconv.ParseBool(env("MCP_ALLOW_WRITES", "false"))
+	if err != nil {
+		log.Fatal("MCP_ALLOW_WRITES must be a boolean")
+	}
+	flag.BoolVar(&aw, "allow-writes", aw, "register write tools; without this opt-in the server exposes no changes")
 	transport := flag.String("transport", "stdio", "stdio or http. http is the streamable MCP endpoint.")
 	host := flag.String("host", env("MCP_HOST", "127.0.0.1"), "HTTP listen host")
 	port := flag.Int("port", envInt("MCP_PORT", 8080), "HTTP listen port")
@@ -32,7 +37,10 @@ func main() {
 		return
 	}
 
-	app := &server.App{ReadOnly: ro}
+	app := &server.App{ReadOnly: ro, AllowWrites: aw}
+	if ro && aw {
+		fmt.Fprintln(os.Stderr, "mcp-hetzner: --read-only wins; --allow-writes is ignored")
+	}
 	token, source, err := auth.Resolve()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "mcp-hetzner: %s\n", err)

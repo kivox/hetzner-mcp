@@ -25,9 +25,11 @@ func TestReadOnlyStdio(t *testing.T) {
 		args      []string
 		write     bool
 	}{
-		{"default", "", nil, true},
+		{"default", "", nil, false},
 		{"flag", "", []string{"--read-only"}, false},
 		{"environment", "true", nil, false},
+		{"allow-writes", "", []string{"--allow-writes"}, true},
+		{"read-only-wins", "", []string{"--read-only", "--allow-writes"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -47,7 +49,7 @@ func TestReadOnlyStdio(t *testing.T) {
 				}
 				names[tool.Name] = true
 			}
-			if !names["cloud_get"] || names["cloud_api"] != tc.write || names["delete_server"] != tc.write {
+			if !names["cloud_get"] || names["cloud_api"] != tc.write || names["delete_server"] != tc.write || names["create_server"] != tc.write {
 				t.Fatal(names)
 			}
 		})

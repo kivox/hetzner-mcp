@@ -34,8 +34,11 @@ type tagCount struct {
 
 func (a *App) findOperations(_ context.Context, _ *mcp.CallToolRequest, in findIn) (*mcp.CallToolResult, findOut, error) {
 	hint := "Use cloud_get for GET and cloud_api for POST, PUT or DELETE. Fill in path IDs. Do not send a token."
-	if a.ReadOnly {
+	switch {
+	case a.ReadOnly:
 		hint = "Only GET operations are available in this session. Fill in path IDs and use cloud_get."
+	case !a.allowWrites():
+		hint = "Write operations are disabled in this session; only cloud_get works. Start the server with --allow-writes to enable them."
 	}
 	if strings.TrimSpace(in.Query) == "" {
 		counts, err := catalog.Tags()
@@ -120,6 +123,9 @@ func (a *App) cloudGet(ctx context.Context, _ *mcp.CallToolRequest, in cloudGetI
 }
 
 func (a *App) cloudAPI(ctx context.Context, _ *mcp.CallToolRequest, in cloudIn) (*mcp.CallToolResult, cloudOut, error) {
+	if !a.allowWrites() {
+		return nil, cloudOut{}, fmt.Errorf("write operations are disabled in this session: start the server with --allow-writes to enable them")
+	}
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
 	switch method {
 	case "POST", "PUT", "DELETE":
